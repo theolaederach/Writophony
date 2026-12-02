@@ -6,14 +6,17 @@
 const express = require('express');
 const nunjucks = require('nunjucks');
 const http = require('http');
+const cookieParser = require('cookie-parser');
 const { Server } = require('socket.io');
 const isLoggedIn = require('./Functions/isLoggedIn');
-const { players } = require("./db/users.js");
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 const port = 3000;
+
+app.use(express.json({ limit: '10kb' }));
+app.use(cookieParser());
 
 // Configuration de Nunjucks (permet de pouvoir utiliser des templates HTML)
 nunjucks.configure('Views', {
@@ -27,37 +30,31 @@ app.get('/', (req, res) => {
     res.sendFile(__dirname + '/Views/base.html');
 });
 
-// Route pour le login (vérifie si l'utilisateur est déjà connecté)
-app.get('/login', (req, res) => {
-    if (isLoggedIn()) {
-        res.redirect('/');
-        return;
-    }
-    res.send('Login page');
-});
 
-// Route pour s'inscrire (vérifie si l'utilisateur est déjà connecté)
+// L'inscription se fait depuis le formulaire de connexion.
 app.get('/register', (req, res) => {
-    if (isLoggedIn()) {
+    if (isLoggedIn(req)) {
         res.redirect('/');
         return;
     }
-    res.send('Register page');
+    res.redirect('/login');
 });
 
 // Route pour se déconnecter (vérifie si l'utilisateur n'est pas connecté)
 app.get('/logout', (req, res) => {
-    if(!isLoggedIn()) {
-        res.redirect('/login');
-        return;
+    if (!isLoggedIn(req)) {
+        return res.redirect('/login');
     }
 
-    res.send('Logout page');
+    res.clearCookie('token', { path: '/' });
+    return res.redirect('/login');
 });
 
 // Routes pour les profils et les parties
 app.use('/profiles', require('./Routes/profils'));
 app.use('/games', require('./Routes/games'));
+app.use('/login', require('./Routes/login'));
+app.use('/api', require('./Routes/auth'));
 
 
 //

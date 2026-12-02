@@ -1,4 +1,5 @@
 const { db } = require("./database.js");
+const bcrypt = require("bcryptjs");
 
 const players = {
   /**
@@ -32,38 +33,37 @@ const players = {
       throw err;
     }
   },
+
   /**
-   * check the login of a player.
+   * Check a player's login.
    *
    * Args :
    *     name (string): name of the player.
-   *     passwordHash (string): hashed password.
+   *     password (string): plain-text password to verify against the stored hash.
    *
    * Return :
-   *     if the player is in the db and the login are correct (boolean)
+   *     the player's id if the credentials are correct, otherwise false
    *
    * @param {string} name
-   * @param {string} passwordHash
-   * @returns {boolean}
+   * @param {string} password
+   * @returns {Promise<number|false>}
    */
-  checkLogin: (name, passwordHash) => {
+  checkLogin: async (name, password) => {
     try {
       const result = db
-        .prepare("SELECT * FROM players WHERE name LIKE ? AND password_hash LIKE ?;")
-        .get(name, passwordHash);
-      if (result == undefined) {
-        // check if the array result is empty
+        .prepare("SELECT id, password_hash FROM players WHERE name = ?;")
+        .get(name);
+      if (!result) {
         return false;
-      } else {
-        return true;
       }
+
+      const passwordMatches = await bcrypt.compare(password, result.password_hash);
+      return passwordMatches ? result.id : false;
     }
     catch (err) {
-      // unexpected error: log it, then let the caller handle it
-      console.error("createPlayer failed:", err);
+      console.error("checkLogin failed:", err);
       throw err;
     }
-
   },
 };
 

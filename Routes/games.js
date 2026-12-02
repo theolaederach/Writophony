@@ -10,7 +10,7 @@ const isLoggedIn = require('../Functions/isLoggedIn');
 // Route pour afficher la page des parties
 gamesRouter.get('/', (req, res) => {
     // Vérifie si l'utilisateur est connecté. A changer ?
-    if (!isLoggedIn()) {
+    if (!isLoggedIn(req)) {
         res.redirect('/login');
         return;
     }

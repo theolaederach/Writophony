@@ -9,7 +9,7 @@ const isLoggedIn = require('../Functions/isLoggedIn');
 
 // Route pour afficher la page profil de l'utilisateur connecté
 profilsRouter.get('/', (req, res) => {
-    if (!isLoggedIn()) {
+    if (!isLoggedIn(req)) {
         res.redirect('/login');
         return;
     }
