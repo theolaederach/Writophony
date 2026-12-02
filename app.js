@@ -8,6 +8,7 @@ const nunjucks = require('nunjucks');
 const http = require('http');
 const { Server } = require('socket.io');
 const isLoggedIn = require('./Functions/isLoggedIn');
+const { players } = require("./db/users.js");
 
 const app = express();
 const server = http.createServer(app);
