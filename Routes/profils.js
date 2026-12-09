@@ -8,17 +8,12 @@ const profilsRouter = express.Router();
 const isLoggedIn = require('../Functions/isLoggedIn');
 
 // Route pour afficher la page profil de l'utilisateur connecté
-profilsRouter.get('/', (req, res) => {
-    if (!isLoggedIn(req)) {
-        res.redirect('/login');
-        return;
-    }
-
+profilsRouter.get('/', isLoggedIn, (req, res) => {
     res.send('Your own profils page');
 });
 
 // Route pour afficher la page profil d'un utilisateur spécifique
-profilsRouter.get('/:id', (req, res) => {
+profilsRouter.get('/:id', isLoggedIn, (req, res) => {
     const userId = req.params.id;
 
     res.send(`Profils page for user with ID: ${userId}`);

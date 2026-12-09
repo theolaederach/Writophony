@@ -6,66 +6,118 @@
 const express = require('express');
 const nunjucks = require('nunjucks');
 const http = require('http');
-const cookieParser = require('cookie-parser');
 const { Server } = require('socket.io');
 const isLoggedIn = require('./Functions/isLoggedIn');
+const sessionManager = require('./Functions/authSession');
+const { players } = require("./db/users.js");
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
-const port = 3000;
-
-app.use(express.json({ limit: '10kb' }));
-app.use(cookieParser());
+const port = Number(process.env.PORT) || 3000;
 
 // Configuration de Nunjucks (permet de pouvoir utiliser des templates HTML)
 nunjucks.configure('Views', {
     autoescape: true,
     express: app,
-    watch: true
+    watch: require.main === module
 })
 
+app.use(express.static(__dirname + '/public'));
+app.use(express.urlencoded({ extended: false }));
+app.use(express.json({ limit: '10kb' }));
+app.use(sessionManager.load);
+players.deleteExpiredSessions();
+
 // Route principale
-app.get('/', (req, res) => {
-    res.sendFile(__dirname + '/Views/base.html');
+app.get('/', isLoggedIn, (req, res) => {
+    res.render('base.html', { username: req.user.name });
 });
 
+// Connexion
+app.get('/login', (req, res) => {
+    if (req.user) {
+        return res.redirect('/');
+    }
+    res.render('login.html');
+});
 
-// L'inscription se fait depuis le formulaire de connexion.
+// L'inscription utilise le même formulaire que la connexion.
 app.get('/register', (req, res) => {
-    if (isLoggedIn(req)) {
-        res.redirect('/');
-        return;
-    }
-    res.redirect('/login');
+    res.redirect(req.user ? '/' : '/login?mode=signup');
 });
 
-// Route pour se déconnecter (vérifie si l'utilisateur n'est pas connecté)
-app.get('/logout', (req, res) => {
-    if (!isLoggedIn(req)) {
-        return res.redirect('/login');
+app.post('/auth/signup', async (req, res) => {
+    const username = typeof req.body.username === 'string' ? req.body.username.trim() : '';
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
+
+    if (!/^[A-Za-z0-9_-]{3,20}$/.test(username) || password.length < 4 || password.length > 128) {
+        return res.status(400).json({ error: 'Vérifiez le pseudo et le mot de passe.' });
     }
 
-    res.clearCookie('token', { path: '/' });
-    return res.redirect('/login');
+    try {
+        const id = await players.createPlayer(username, password);
+        const player = { id, name: username };
+        sessionManager.issue(req, res, player);
+        return res.status(201).json({ redirect: '/' });
+    } catch (error) {
+        if (error.message === 'name already taken') {
+            return res.status(409).json({ error: 'Ce pseudo est déjà utilisé.' });
+        }
+        console.error('Signup failed:', error.message);
+        return res.status(500).json({ error: 'La création du compte a échoué.' });
+    }
+});
+
+app.post('/auth/login', async (req, res) => {
+    const username = typeof req.body.username === 'string' ? req.body.username.trim() : '';
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
+
+    if (!username || !password || password.length > 128) {
+        return res.status(400).json({ error: 'Pseudo ou mot de passe incorrect.' });
+    }
+
+    try {
+        const player = await players.checkLogin(username, password);
+        if (!player) {
+            return res.status(401).json({ error: 'Pseudo ou mot de passe incorrect.' });
+        }
+        sessionManager.issue(req, res, player);
+        return res.json({ redirect: '/' });
+    } catch (error) {
+        console.error('Login failed:', error.message);
+        return res.status(500).json({ error: 'La connexion a échoué.' });
+    }
+});
+
+app.post('/logout', (req, res) => {
+    sessionManager.clear(req, res);
+    res.redirect('/login');
 });
 
 // Routes pour les profils et les parties
 app.use('/profiles', require('./Routes/profils'));
 app.use('/games', require('./Routes/games'));
-app.use('/login', require('./Routes/login'));
-app.use('/api', require('./Routes/auth'));
 
 
-//
-app.use(express.static(__dirname + '/public'));
-
+io.use((socket, next) => {
+    const user = sessionManager.getUser(socket.handshake.headers.cookie);
+    if (!user) {
+        return next(new Error('Authentication required'));
+    }
+    socket.data.user = user;
+    return next();
+});
 
 io.on('connection', (socket) => {
     console.log('A user connected');
 });
 
 // Démarrage du serveur
-server.listen(port, () => {
-  console.log(`[WritoPhony] Server is running on http://localhost:${port}`);
-});
+if (require.main === module) {
+    server.listen(port, () => {
+        console.log(`[WritoPhony] Server is running on http://localhost:${port}`);
+    });
+}
+
+module.exports = { app, server, io };

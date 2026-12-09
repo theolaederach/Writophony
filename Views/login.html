@@ -19,7 +19,7 @@
     <h1 id="title">Connexion</h1>
     <p class="lead" id="lead">Saisissez vos identifiants pour accéder à votre espace.</p>
 
-    <form id="auth-form" novalidate>
+    <form id="auth-form" action="/auth/login" method="post" novalidate>
       <div class="field">
         <label for="username">Pseudo</label>
         <input id="username" name="username" type="text" autocomplete="username"

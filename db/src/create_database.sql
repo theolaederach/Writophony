@@ -4,6 +4,7 @@ PRAGMA foreign_keys = ON;
 
 DROP TABLE IF EXISTS players_quests;
 DROP TABLE IF EXISTS players_cosmetics;
+DROP TABLE IF EXISTS auth_sessions;
 DROP TABLE IF EXISTS quests;
 DROP TABLE IF EXISTS cosmetics;
 DROP TABLE IF EXISTS players;
@@ -15,6 +16,17 @@ CREATE TABLE players (
     password_hash TEXT    NOT NULL,
     money         INTEGER NOT NULL DEFAULT 0 CHECK (money >= 0),
     created_at    TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Opaque login sessions; only the token digest is stored
+CREATE TABLE auth_sessions (
+    token_hash TEXT PRIMARY KEY CHECK (length(token_hash) = 64),
+    player_id  INTEGER NOT NULL,
+    created_at TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at INTEGER NOT NULL,
+    CONSTRAINT fk_auth_sessions_player_id
+        FOREIGN KEY (player_id) REFERENCES players (id)
+        ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- Cosmetics sold in the shop (rarity: 1 = common, 2 = rare, ...)
@@ -73,3 +85,4 @@ CREATE TABLE players_quests (
 CREATE INDEX idx_players_cosmetics_cosmetics_id ON players_cosmetics (cosmetics_id);
 CREATE INDEX idx_players_quests_quests_id ON players_quests (quests_id);
 CREATE INDEX idx_quests_cosmetics_reward ON quests (cosmetics_reward);
+CREATE INDEX idx_auth_sessions_expires_at ON auth_sessions (expires_at);
