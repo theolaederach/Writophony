@@ -7,6 +7,7 @@
   <title>Writophony – Partie</title>
   <link rel="stylesheet" type="text/css" href="/css/style.css" />
 </head>
+
 <body>
 
   <header class="topbar">
@@ -72,9 +73,10 @@
             </svg>
           </div>
           <div class="profile-who">
-            <div class="profile-name">Username</div>
+            <div class="profile-name">{{ username }}</div>
           </div>
-          <button class="btn btn--small btn--red" type="button">Se déconnecter</button>
+            <form id="logout-form" method="post" action="/logout" hidden></form>
+            <button class="btn btn--small btn--red" type="submit" form="logout-form">Se déconnecter</button>
         </div>
       </section>
 
@@ -132,5 +134,17 @@
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
     })();
   </script>
+    <h1>Welcome to Writophony</h1>
+    <button id="testButton">Test</button>
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+       
+        socket.on('connect', () => {
+            console.log('Connected to server');
+        });
+
+    </script>
 </body>
+
 </html>
