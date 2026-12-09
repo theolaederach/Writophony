@@ -33,7 +33,8 @@ CREATE TABLE auth_sessions (
 CREATE TABLE cosmetics (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     name        TEXT    NOT NULL UNIQUE,
-    description TEXT,
+    path        TEXT    NOT NULL,
+    type        INTEGER NOT NULL DEFAULT 1 CHECK (rarity >= 1),
     price       INTEGER NOT NULL DEFAULT 0 CHECK (price >= 0),
     rarity      INTEGER NOT NULL DEFAULT 1 CHECK (rarity >= 1)
 );
