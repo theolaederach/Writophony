@@ -9,8 +9,10 @@ const http = require("http");
 const { Server } = require("socket.io");
 const isLoggedIn = require("./Functions/isLoggedIn");
 const sessionManager = require("./Functions/authSession");
+
 const { players, get_money } = require("./db/users.js");
 const shopData = require("./example.json");
+const { getAllCosmetics, buyCosmetics } = require("./db/cosmetics.js");
 
 const app = express();
 const server = http.createServer(app);
@@ -37,10 +39,21 @@ app.get("/", isLoggedIn, (req, res) => {
       name: req.user.name,
       money: get_money(req.user.id),
     },
-
-    shop: shopData.data,
+    shop: getAllCosmetics(req.user.id),
   };
   res.render("base.html", data);
+});
+app.post("/buyCosmetics", isLoggedIn, async (req, res) => {
+  const cosmeticId = Number(req.body.cosmeticId);
+  if (!cosmeticId)
+    return res.status(400).json({ error: "Missing cosmetic id" });
+  try {
+    await buyCosmetics(req.user.id, cosmeticId);
+    const newMoney = get_money(req.user.id);
+    res.json({ newMoney, cosmeticId });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
 });
 
 // Connexion

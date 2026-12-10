@@ -275,7 +275,7 @@ body:has(.modal-overlay.is-open) {
 .shop-thumb {
     display: grid;
     place-items: center;
-    height: 108px;
+    height: auto;
     margin-bottom: 8px;
     border: 1px dashed #2f2f3d;
     border-radius: 8px;
@@ -283,8 +283,6 @@ body:has(.modal-overlay.is-open) {
 }
 
 .shop-thumb {
-    max-height: 64px;
-    max-width: 64px;
     object-fit: contain;
 }
 
