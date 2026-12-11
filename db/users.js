@@ -15,7 +15,10 @@ async function hashPassword(password) {
 function safeEqual(first, second) {
   const firstBuffer = Buffer.from(first);
   const secondBuffer = Buffer.from(second);
-  return firstBuffer.length === secondBuffer.length && crypto.timingSafeEqual(firstBuffer, secondBuffer);
+  return (
+    firstBuffer.length === secondBuffer.length &&
+    crypto.timingSafeEqual(firstBuffer, secondBuffer)
+  );
 }
 
 async function verifyPassword(password, storedValue) {
@@ -23,12 +26,17 @@ async function verifyPassword(password, storedValue) {
     return { valid: false, needsRehash: false };
   }
 
-  const scryptMatch = /^scrypt\$([a-f0-9]{32})\$([a-f0-9]{128})$/i.exec(storedValue);
+  const scryptMatch = /^scrypt\$([a-f0-9]{32})\$([a-f0-9]{128})$/i.exec(
+    storedValue,
+  );
   if (scryptMatch) {
     const salt = Buffer.from(scryptMatch[1], "hex");
     const expectedKey = Buffer.from(scryptMatch[2], "hex");
     const actualKey = await scrypt(password, salt, expectedKey.length);
-    return { valid: crypto.timingSafeEqual(actualKey, expectedKey), needsRehash: false };
+    return {
+      valid: crypto.timingSafeEqual(actualKey, expectedKey),
+      needsRehash: false,
+    };
   }
 
   if (/^\$2[aby]\$\d{2}\$/.test(storedValue)) {
@@ -85,36 +93,71 @@ function createPlayers(database) {
 
     createSession(tokenHash, playerId, expiresAt) {
       database
-        .prepare("INSERT INTO auth_sessions (token_hash, player_id, expires_at) VALUES (?, ?, ?)")
+        .prepare(
+          "INSERT INTO auth_sessions (token_hash, player_id, expires_at) VALUES (?, ?, ?)",
+        )
         .run(tokenHash, playerId, expiresAt);
     },
 
     getSession(tokenHash, now = Date.now()) {
-      const session = database.prepare(`
+      const session = database
+        .prepare(
+          `
         SELECT players.id, players.name, auth_sessions.expires_at
         FROM auth_sessions
         JOIN players ON players.id = auth_sessions.player_id
         WHERE auth_sessions.token_hash = ? AND auth_sessions.expires_at > ?
-      `).get(tokenHash, now);
+      `,
+        )
+        .get(tokenHash, now);
 
       if (!session) {
-        database.prepare("DELETE FROM auth_sessions WHERE token_hash = ? AND expires_at <= ?").run(tokenHash, now);
+        database
+          .prepare(
+            "DELETE FROM auth_sessions WHERE token_hash = ? AND expires_at <= ?",
+          )
+          .run(tokenHash, now);
         return null;
       }
 
-      return { id: session.id, name: session.name, expiresAt: session.expires_at };
+      return {
+        id: session.id,
+        name: session.name,
+        expiresAt: session.expires_at,
+      };
     },
 
     deleteSession(tokenHash) {
-      database.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").run(tokenHash);
+      database
+        .prepare("DELETE FROM auth_sessions WHERE token_hash = ?")
+        .run(tokenHash);
     },
 
     deleteExpiredSessions(now = Date.now()) {
-      return database.prepare("DELETE FROM auth_sessions WHERE expires_at <= ?").run(now).changes;
+      return database
+        .prepare("DELETE FROM auth_sessions WHERE expires_at <= ?")
+        .run(now).changes;
     },
   };
 }
 
+function get_money(player_id) {
+  const money = db
+    .prepare("SELECT money FROM players WHERE id = ?")
+    .get(player_id);
+  if (money) {
+    return money.money;
+  } else {
+    return 0;
+  }
+}
+
 const players = createPlayers(db);
 
-module.exports = { players, createPlayers, hashPassword, verifyPassword };
+module.exports = {
+  players,
+  createPlayers,
+  hashPassword,
+  verifyPassword,
+  get_money,
+};
