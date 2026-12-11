@@ -6,8 +6,8 @@ DROP TABLE IF EXISTS players_quests;
 DROP TABLE IF EXISTS players_cosmetics;
 DROP TABLE IF EXISTS auth_sessions;
 DROP TABLE IF EXISTS quests;
-DROP TABLE IF EXISTS cosmetics;
 DROP TABLE IF EXISTS players;
+DROP TABLE IF EXISTS cosmetics;
 
 -- Registered players
 CREATE TABLE players (
@@ -15,6 +15,8 @@ CREATE TABLE players (
     name          TEXT    NOT NULL UNIQUE,
     password_hash TEXT    NOT NULL,
     money         INTEGER NOT NULL DEFAULT 0 CHECK (money >= 0),
+    banner_id     INTEGER REFERENCES cosmetics (id) ON DELETE SET NULL,
+    frame_id      INTEGER REFERENCES cosmetics (id) ON DELETE SET NULL,
     created_at    TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -87,3 +89,29 @@ CREATE INDEX idx_players_cosmetics_cosmetics_id ON players_cosmetics (cosmetics_
 CREATE INDEX idx_players_quests_quests_id ON players_quests (quests_id);
 CREATE INDEX idx_quests_cosmetics_reward ON quests (cosmetics_reward);
 CREATE INDEX idx_auth_sessions_expires_at ON auth_sessions (expires_at);
+
+
+-- Insérer les cosmétiques de base
+INSERT INTO cosmetics (name, path, type, price, rarity) VALUES
+    /* BANNERS – type = 2 */
+    ('Nebuleuse Violette',   'banners/01_nebuleuse_violette.png',   2, 0, 1),
+    ('Ciel Bleu',            'banners/02_ciel_bleu.png',            2, 0, 1),
+    ('Flammes Rouges',       'banners/03_flammes_rouges.png',       2, 0, 1),
+    ('Nature Verte',         'banners/04_nature_verte.png',         2, 0, 1),
+    ('Océan Cyan',           'banners/05_ocean_cyan.png',           2, 0, 1),
+    ('Montagnes Lunaires',   'banners/06_montagnes_lunaires.png',   2, 0, 1),
+    ('Noir Minimal',         'banners/07_noir_minimal.png',         2, 0, 1),
+    ('Fleurs de Cerisier',   'banners/08_fleurs_de_cerisier.png',   2, 0, 1),
+    ('Espace Bleu',          'banners/09_espace_bleu.png',          2, 0, 1),
+    ('Géométrie Cyber',      'banners/10_geometrie_cyber.png',      2, 0, 1),
+    /* FRAMES – type = 1 */
+    ('Chrome',               'frames/01_chrome.png',               1, 0, 1),
+    ('Arcane Violet',        'frames/02_arcane_violet.png',        1, 0, 1),
+    ('Or Guild',             'frames/03_or_guild.png',             1, 0, 1),
+    ('Glace',                'frames/04_glace.png',                1, 0, 1),
+    ('Flammes',              'frames/05_flammes.png',              1, 0, 1),
+    ('Nature',               'frames/06_nature.png',               1, 0, 1),
+    ('Cyberpunk',            'frames/07_cyberpunk.png',            1, 0, 1),
+    ('Gothique',             'frames/08_gothique.png',             1, 0, 1),
+    ('Fleurs',               'frames/09_fleurs.png',               1, 0, 1),
+    ('Royal',                'frames/10_royal.png',                1, 0, 1);
