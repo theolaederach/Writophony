@@ -27,6 +27,18 @@ function openDatabase(dbPath) {
   if (isNew) {
     db.exec(readFileSync(SCHEMA_PATH, "utf8"));
   }
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS auth_sessions (
+      token_hash TEXT PRIMARY KEY CHECK (length(token_hash) = 64),
+      player_id INTEGER NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      expires_at INTEGER NOT NULL,
+      FOREIGN KEY (player_id) REFERENCES players (id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires_at ON auth_sessions (expires_at);
+  `);
+
   return db;
 }
 

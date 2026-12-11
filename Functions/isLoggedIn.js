@@ -1,11 +1,8 @@
-// Function: Fichier de fonctions pour vérifier si l'utilisateur est connecté
-// Author: NPone29
-// Date: 18/11/2026
-// Version: 1.0
-
-// Fonction pour vérifier si l'utilisateur est connecté
-function isLoggedIn() {
-    return true; //pour le moment
+function isLoggedIn(req, res, next) {
+    if (req.user) {
+        return next();
+    }
+    return res.redirect('/login');
 }
 
 module.exports = isLoggedIn;
