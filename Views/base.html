@@ -172,7 +172,15 @@
                 </div>
 
                 <section class="profile-card" aria-label="Identité">
-                    <div class="profile-banner is-starry"></div>
+                    <div class="profile-banner">
+                        {% if player.banner %}
+                        <img
+                            class="profile-banner-image"
+                            src="/assets/cosmetics/{{ player.banner.path }}"
+                            alt=""
+                        />
+                        {% endif %}
+                    </div>
                     <div class="profile-identity">
                         <div class="profile-avatar" aria-hidden="true">
                             <svg
@@ -188,6 +196,13 @@
                                 />
                                 <circle cx="12" cy="7" r="4" />
                             </svg>
+                            {% if player.frame %}
+                            <img
+                                class="profile-frame"
+                                src="/assets/cosmetics/{{ player.frame.path }}"
+                                alt=""
+                            />
+                            {% endif %}
                         </div>
                         <div class="profile-who">
                             <div class="profile-name">{{ player.name }}</div>
@@ -228,7 +243,46 @@
                     </button>
                 </div>
                 <div class="collection-grid">
-                    <!-- Inventaire de l'utilisateur-->
+                    {% for item in inventory %}
+                        <article class="shop-item">
+
+                            <div class="shop-thumb">
+                                <img
+                                    src="/assets/cosmetics/{{ item.path }}"
+                                    alt="{{ item.name }}"
+                                    style="width:100%; height:100%; object-fit:cover;"
+                                    onload="this.parentNode.querySelector('svg').style.display='none'"
+                                    onerror="this.style.display='none'; this.parentNode.querySelector('svg').style.display='block'"
+                                >
+                            </div>
+
+                            <h3 class="shop-name">{{ item.name }}</h3>
+
+                            <div class="shop-price">
+                                {% if item.rarity == 1 %}
+                                <span class="common">Commun</span>
+                                {% elif item.rarity == 2 %}
+                                <span class="rare">Rare</span>
+                                {% elif item.rarity == 3 %}
+                                <span class="epic">Épique</span>
+                                {% elif item.rarity == 4 %}
+                                <span class="legendary">Légendaire</span>
+                                {% endif %}
+                            </div>
+
+                            {% if item.equiped == 1 %}
+                                <button class="shop-btn" type="button" disabled>
+                                    Équipé
+                                </button>
+                            {% else %}
+                                <button class="shop-btn" type="button" data-equip-id="{{ item.id }}">
+                                    Équiper
+                                </button>
+                            {% endif %}
+                        </article>
+                    {% endfor %}
+                </div>
+
                 </div>
             </div>
         </div>
@@ -269,30 +323,124 @@
                     open(profile, openProfile);
                 });
 
-                document.querySelectorAll('.shop-btn[data-id]').forEach(btn => {
-                    btn.addEventListener('click', async function () {
-                        const id = this.dataset.id;
-                        try {
-                            const res = await fetch('/buyCosmetics', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ cosmeticId: parseInt(id) }),
+                function renderInventory(inventory) {
+                    var collection = document.querySelector(".collection-grid");
+                    var rarityLabels = {
+                        1: ["common", "Commun"],
+                        2: ["rare", "Rare"],
+                        3: ["epic", "Épique"],
+                        4: ["legendary", "Légendaire"],
+                    };
+                    collection.replaceChildren();
+
+                    inventory.forEach(function (item) {
+                        var card = document.createElement("article");
+                        card.className = "shop-item";
+
+                        var thumb = document.createElement("div");
+                        thumb.className = "shop-thumb";
+                        var image = document.createElement("img");
+                        image.src = "/assets/cosmetics/" + item.path;
+                        image.alt = item.name;
+                        thumb.appendChild(image);
+                        card.appendChild(thumb);
+
+                        var name = document.createElement("h3");
+                        name.className = "shop-name";
+                        name.textContent = item.name;
+                        card.appendChild(name);
+
+                        var rarity = rarityLabels[item.rarity];
+                        if (rarity) {
+                            var rarityContainer = document.createElement("div");
+                            rarityContainer.className = "shop-price";
+                            var rarityLabel = document.createElement("span");
+                            rarityLabel.className = rarity[0];
+                            rarityLabel.textContent = rarity[1];
+                            rarityContainer.appendChild(rarityLabel);
+                            card.appendChild(rarityContainer);
+                        }
+
+                        var button = document.createElement("button");
+                        button.className = "shop-btn";
+                        button.type = "button";
+                        if (item.equiped === 1) {
+                            button.disabled = true;
+                            button.textContent = "Équipé";
+                        } else {
+                            button.dataset.equipId = item.id;
+                            button.textContent = "Équiper";
+                        }
+                        card.appendChild(button);
+                        collection.appendChild(card);
+                    });
+                }
+
+                function renderEquippedCosmetics(equipped) {
+                    var banner = document.querySelector(".profile-banner");
+                    banner.replaceChildren();
+                    if (equipped.banner) {
+                        var bannerImage = document.createElement("img");
+                        bannerImage.className = "profile-banner-image";
+                        bannerImage.src = "/assets/cosmetics/" + equipped.banner.path;
+                        bannerImage.alt = "";
+                        banner.appendChild(bannerImage);
+                    }
+
+                    var avatar = document.querySelector(".profile-avatar");
+                    var currentFrame = avatar.querySelector(".profile-frame");
+                    if (currentFrame) currentFrame.remove();
+                    if (equipped.frame) {
+                        var frameImage = document.createElement("img");
+                        frameImage.className = "profile-frame";
+                        frameImage.src = "/assets/cosmetics/" + equipped.frame.path;
+                        frameImage.alt = "";
+                        avatar.appendChild(frameImage);
+                    }
+                }
+
+                function applyCosmeticsState(data) {
+                    document.querySelectorAll(".shop-balance strong").forEach(function (balance) {
+                        balance.textContent = data.newMoney;
+                    });
+                    data.shop.forEach(function (item) {
+                        var button = Array.from(document.querySelectorAll(".shop-btn[data-id]"))
+                            .find(function (candidate) {
+                                return Number(candidate.dataset.id) === item.id;
                             });
-                            const data = await res.json();
-                            if (!res.ok) {
-                                alert(data.error || 'Erreur inconnue');
-                                return;
-                            }
-                            // update money
-                            const balance = document.querySelector('.shop-balance strong');
-                            if (balance) balance.textContent = data.newMoney;
-                            // disable button and change text
-                            this.disabled = true;
-                            this.textContent = 'Possédé';
-                        } catch (e) {
-                            alert('Erreur réseau');
+                        if (button && item.possession) {
+                            button.disabled = true;
+                            button.textContent = "Possédé";
                         }
                     });
+                    renderInventory(data.inventory);
+                    renderEquippedCosmetics(data.equipped);
+                }
+
+                document.addEventListener("click", async function (event) {
+                    var button = event.target.closest(".shop-btn[data-id], .shop-btn[data-equip-id]");
+                    if (!button || button.disabled) return;
+
+                    var isPurchase = button.hasAttribute("data-id");
+                    var cosmeticId = isPurchase ? button.dataset.id : button.dataset.equipId;
+                    button.disabled = true;
+                    try {
+                        var response = await fetch(isPurchase ? "/buyCosmetics" : "/equipCosmetics", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ cosmeticId: Number(cosmeticId) }),
+                        });
+                        var data = await response.json();
+                        if (!response.ok) {
+                            button.disabled = false;
+                            alert(data.error || "Erreur inconnue");
+                            return;
+                        }
+                        applyCosmeticsState(data);
+                    } catch (e) {
+                        button.disabled = false;
+                        alert("Erreur réseau");
+                    }
                 });
                 document
                     .getElementById("profile-to-shop")

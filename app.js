@@ -11,8 +11,13 @@ const isLoggedIn = require("./Functions/isLoggedIn");
 const sessionManager = require("./Functions/authSession");
 
 const { players, get_money } = require("./db/users.js");
-const shopData = require("./example.json");
-const { getAllCosmetics, buyCosmetics } = require("./db/cosmetics.js");
+const {
+  getAllCosmetics,
+  buyCosmetics,
+  getInventory,
+  getEquippedCosmetics,
+  equipCosmetic,
+} = require("./db/cosmetics.js");
 
 const app = express();
 const server = http.createServer(app);
@@ -38,21 +43,45 @@ app.get("/", isLoggedIn, (req, res) => {
     player: {
       name: req.user.name,
       money: get_money(req.user.id),
+      ...getEquippedCosmetics(req.user.id),
     },
     shop: getAllCosmetics(req.user.id),
+    inventory: getInventory(req.user.id),
   };
   res.render("base.html", data);
 });
+
+function getCosmeticsState(playerId) {
+  return {
+    newMoney: get_money(playerId),
+    shop: getAllCosmetics(playerId),
+    inventory: getInventory(playerId),
+    equipped: getEquippedCosmetics(playerId),
+  };
+}
+
 app.post("/buyCosmetics", isLoggedIn, async (req, res) => {
   const cosmeticId = Number(req.body.cosmeticId);
-  if (!cosmeticId)
+  if (!Number.isSafeInteger(cosmeticId) || cosmeticId <= 0)
     return res.status(400).json({ error: "Missing cosmetic id" });
   try {
-    await buyCosmetics(req.user.id, cosmeticId);
-    const newMoney = get_money(req.user.id);
-    res.json({ newMoney, cosmeticId });
+    buyCosmetics(req.user.id, cosmeticId);
+    res.json({ ...getCosmeticsState(req.user.id), cosmeticId });
   } catch (e) {
     res.status(400).json({ error: e.message });
+  }
+});
+
+app.post("/equipCosmetics", isLoggedIn, async (req, res) => {
+  const cosmeticId = Number(req.body.cosmeticId);
+  if (!Number.isSafeInteger(cosmeticId) || cosmeticId <= 0) {
+    return res.status(400).json({ error: "Missing cosmetic id" });
+  }
+  try {
+    equipCosmetic(req.user.id, cosmeticId);
+    return res.json({ ...getCosmeticsState(req.user.id), cosmeticId });
+  } catch (e) {
+    return res.status(400).json({ error: e.message });
   }
 });
 
