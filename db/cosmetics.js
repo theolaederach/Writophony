@@ -9,7 +9,8 @@ function getAllCosmetics(player_id) {
         "CASE WHEN EXISTS ( SELECT 1 FROM players_cosmetics pc " +
         "JOIN players p ON p.id = pc.players_id " +
         "WHERE pc.cosmetics_id = c.id AND p.id = ? ) " +
-        "THEN 1 ELSE 0 END AS possession FROM cosmetics c;",
+        "THEN 1 ELSE 0 END AS possession FROM cosmetics c " +
+        "ORDER BY c.rarity ASC, c.price ASC;",
     )
     .all(player_id);
   if (all_cosmetics) {
@@ -82,20 +83,22 @@ function getEquippedCosmetics(player_id) {
     .get(player_id);
 
   return {
-    frame: equipped && equipped.frame_id
-      ? {
-          id: equipped.frame_id,
-          name: equipped.frame_name,
-          path: equipped.frame_path,
-        }
-      : null,
-    banner: equipped && equipped.banner_id
-      ? {
-          id: equipped.banner_id,
-          name: equipped.banner_name,
-          path: equipped.banner_path,
-        }
-      : null,
+    frame:
+      equipped && equipped.frame_id
+        ? {
+            id: equipped.frame_id,
+            name: equipped.frame_name,
+            path: equipped.frame_path,
+          }
+        : null,
+    banner:
+      equipped && equipped.banner_id
+        ? {
+            id: equipped.banner_id,
+            name: equipped.banner_name,
+            path: equipped.banner_path,
+          }
+        : null,
   };
 }
 

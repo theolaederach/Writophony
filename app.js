@@ -158,15 +158,8 @@ app.post("/logout", (req, res) => {
   res.redirect("/login");
 });
 
-// Routes pour les profils et les parties
-app.use('/profiles', require('./routes/profils'));
-app.use('/games', require('./routes/games'));
-app.use('/api', require('./routes/api'))
-
-
-//
-app.use(express.static(__dirname + '/public'));
-
+app.use("/api", require("./Routes/api"));
+app.use(express.static(__dirname + "/public"));
 app.use("/profiles", require("./Routes/profils"));
 app.use("/games", require("./Routes/games"));
 
