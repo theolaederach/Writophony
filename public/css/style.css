@@ -1169,3 +1169,226 @@ body:has(.modal-overlay.is-open) {
         transition: none;
     }
 }
+
+/* Les éléments masqués avec l'attribut hidden restent masqués, même avec un display défini */
+[hidden] {
+    display: none !important;
+}
+
+/* ===== Album de fin de partie : joueurs à gauche, histoire à droite ===== */
+.album {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    gap: 20px;
+    width: min(100% - 40px, 1040px);
+    height: calc(100vh - 60px);
+    margin: 0 auto;
+    padding: 24px 0;
+}
+
+.album-side,
+.album-stage {
+    min-height: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+}
+
+.album-side {
+    padding: 16px 12px;
+    overflow-y: auto;
+}
+
+.album-side-title {
+    margin: 0 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #8a8a99;
+}
+
+.album-players {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    list-style: none;
+}
+
+.album-player {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font-size: 13px;
+    transition: background 0.2s, border-color 0.2s, opacity 0.2s;
+}
+
+.album-player.is-current {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+}
+
+.album-player.is-done {
+    opacity: 0.55;
+}
+
+.album-player-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.album-tag {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--surface-hover);
+    font-size: 10px;
+    color: #a9a9b8;
+}
+
+.album-avatar {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--surface-hover);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.album-player.is-current .album-avatar {
+    background: var(--accent);
+    color: #fff;
+}
+
+.album-stage {
+    display: flex;
+    flex-direction: column;
+}
+
+.album-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--border);
+}
+
+.album-title {
+    font-size: 18px;
+}
+
+.album-lines {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    padding: 22px;
+    overflow-y: auto;
+}
+
+.album-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.album-line .album-avatar {
+    margin-top: 14px;
+}
+
+.album-line-body {
+    min-width: 0;
+}
+
+.album-line .bubble {
+    max-width: min(100%, 460px);
+    font-size: 14px;
+    background: var(--surface-hover);
+}
+
+.album-line .bubble.is-empty {
+    font-style: italic;
+    color: #8a8a99;
+}
+
+/* Mes phrases à droite, comme une conversation */
+.album-line.is-me {
+    flex-direction: row-reverse;
+}
+
+.album-line.is-me .album-line-body {
+    text-align: right;
+}
+
+.album-line.is-me .bubble {
+    margin-left: auto;
+    border-radius: 14px 4px 14px 14px;
+    background: var(--accent-soft);
+    text-align: left;
+}
+
+/* Apparition de la phrase qui vient d'être dévoilée */
+.album-line.is-new {
+    animation: album-pop 0.35s ease-out;
+}
+
+@keyframes album-pop {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.album-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 22px;
+    border-top: 1px solid var(--border);
+}
+
+.album-hint {
+    font-size: 13px;
+    color: #8a8a99;
+}
+
+@media (max-width: 760px) {
+    .album {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+        height: auto;
+        min-height: calc(100vh - 60px);
+    }
+    .album-players {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+    .album-player-name,
+    .album-tag {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .album-line.is-new {
+        animation: none;
+    }
+    .album-player {
+        transition: none;
+    }
+}

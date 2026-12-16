@@ -1,17 +1,14 @@
 // Function: Fichier de routes pour l'api
-// Author: aurelien-nicollas-cpnv
-// Date: 04/12/2026
-// Version: 1.0
+// Author: aurelien-nicollas-cpnv, theolaederach
+// Date: 16/12/2026
+// Version: 1.1
 
 const express = require('express');
 const apiRouter = express.Router();
-const api = require('../api/api')
-// const isLoggedIn = require('../Functions/isLoggedIn');
+require('../api/api'); // Enregistre les événements WebSocket du jeu
 
 apiRouter.get('/', (req, res) => {
-    api.test()
+    res.json({ status: 'ok' });
 });
-
-
 
 module.exports = apiRouter;

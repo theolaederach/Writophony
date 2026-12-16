@@ -1,7 +1,7 @@
 // Function: Fichier principal de l'application WritoPhony
-// Author: NPone29
-// Date: 11/12/2026
-// Version: 1.1
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv
+// Date: 16/12/2026
+// Version: 1.2
 
 const express = require("express");
 const nunjucks = require("nunjucks");
@@ -9,6 +9,7 @@ const http = require("http");
 const socket = require("./socket");
 const isLoggedIn = require("./Functions/isLoggedIn");
 const sessionManager = require("./Functions/authSession");
+const gameLoop = require("./loop");
 
 const { players, get_money } = require("./db/users.js");
 const {
@@ -38,27 +39,29 @@ app.use(sessionManager.load);
 players.deleteExpiredSessions();
 
 // Route principale
-app.get("/", isLoggedIn, (req, res) => {
-  const data = {
-    player: {
-      name: req.user.name,
-      money: get_money(req.user.id),
-      ...getEquippedCosmetics(req.user.id),
-    },
-    shop: getAllCosmetics(req.user.id),
-    inventory: getInventory(req.user.id),
-  };
-  res.render("base.html", data);
-});
+const { getData } = require("./Functions/Game/__export__");
+const getPageData = require("./Functions/pageData");
 
-function getCosmeticsState(playerId) {
-  return {
-    newMoney: get_money(playerId),
-    shop: getAllCosmetics(playerId),
-    inventory: getInventory(playerId),
-    equipped: getEquippedCosmetics(playerId),
-  };
-}
+app.get("/", isLoggedIn, async (req, res) => {
+  const games = await getData();
+  const parties = games
+    .filter((g) => g.status === "waiting")
+    .map((g) => {
+      const users = Object.values(g.users);
+      return {
+        id: g.game_id,
+        hote: users.find((u) => u.id === 1)?.name,
+        mode: "Classique",
+        secondes: g.time_per_round,
+        lettres: 120,
+        phrases: users.length, // 1 tour par joueur
+        joueurs: users.length,
+        max: 8,
+        privee: false,
+      };
+    });
+  res.render("acceuil.html", { ...getPageData(req.user), parties });
+});
 
 app.post("/buyCosmetics", isLoggedIn, async (req, res) => {
   const cosmeticId = Number(req.body.cosmeticId);
@@ -158,10 +161,10 @@ app.post("/logout", (req, res) => {
   res.redirect("/login");
 });
 
-app.use("/api", require("./Routes/api"));
-app.use(express.static(__dirname + "/public"));
+// Routes pour les profils, les parties et l'api
 app.use("/profiles", require("./Routes/profils"));
 app.use("/games", require("./Routes/games"));
+app.use("/api", require("./Routes/api"));
 
 io.use((socket, next) => {
   const user = sessionManager.getUser(socket.handshake.headers.cookie);
@@ -173,10 +176,11 @@ io.use((socket, next) => {
 });
 
 io.on("connection", (socket) => {
-  console.log("A user connected");
+  console.log(`${socket.data.user.name} connected`);
 });
 
-// Démarrage du serveur
+// Démarrage du serveur et de la boucle de jeu
 server.listen(port, () => {
   console.log(`[WritoPhony] Server is running on http://localhost:${port}`);
+  gameLoop();
 });

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div id="salon" data-game-id="{{ gameId }}" data-me="{{ player.name }}">
+
+  <!-- Salon d'attente -->
+  <main class="lobby" id="view-lobby">
+    <div class="lobby-title">
+      <h1>Salon {{ gameId }}</h1>
+      <span>Partage ce code à tes amis</span>
+    </div>
+    <ul id="players"></ul>
+    <p id="lobby-hint">Il faut au moins 3 joueurs pour lancer la partie.</p>
+    <button class="btn btn--accent" id="start" type="button" hidden>Lancer la partie</button>
+  </main>
+
+  <!-- Écran d'un tour -->
+  <main class="game" id="view-round" hidden>
+    <div class="game-bar">
+      <div class="game-meta">
+        <span class="pill pill--accent" id="round-label">Tour 1 / 1</span>
+        <span class="game-mode">Mode Classique</span>
+      </div>
+      <div class="timer">
+        <strong id="timer-text">0:00</strong>
+        <div class="timer-bar"><i id="timer-bar" style="width:100%"></i></div>
+      </div>
+    </div>
+
+    <section class="history" id="previous-block" aria-labelledby="history-label">
+      <h2 class="history-label" id="history-label">Dernière phrase écrite</h2>
+      <div class="history-item">
+        <div class="history-body">
+          <div class="history-author">???</div>
+          <p class="bubble" id="previous"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="turn" aria-labelledby="turn-title">
+      <h1 class="turn-title" id="turn-title">C'est ton tour !</h1>
+      <p class="turn-hint" id="turn-hint">Continue l'histoire en une seule phrase.</p>
+
+      <div class="turn-form">
+        <label class="visually-hidden" for="sentence">Ta phrase</label>
+        <textarea id="sentence" rows="4" maxlength="120"></textarea>
+        <div class="turn-foot">
+          <span class="counter"><strong id="counter">0</strong> / 120 lettres</span>
+          <button class="btn-send" id="send" type="button">Envoyer</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Résultats : l'hôte fait défiler les histoires une phrase à la fois -->
+  <main class="album" id="view-results" hidden>
+    <aside class="album-side" aria-labelledby="album-side-title">
+      <h2 class="album-side-title" id="album-side-title">Joueurs</h2>
+      <ul class="album-players" id="album-players"></ul>
+    </aside>
+
+    <section class="album-stage" aria-labelledby="album-title">
+      <header class="album-head">
+        <h1 class="album-title" id="album-title">Histoire</h1>
+        <span class="pill pill--accent" id="album-progress">Histoire 1 / 1</span>
+      </header>
+
+      <div class="album-lines" id="album-lines" aria-live="polite"></div>
+
+      <footer class="album-foot">
+        <p class="album-hint" id="album-hint"></p>
+        <button class="btn btn--accent" id="reveal-next" type="button" hidden>Suivant</button>
+        <a class="btn" id="album-home" href="/" hidden>Retour à l'accueil</a>
+      </footer>
+    </section>
+  </main>
+
+  <p id="message" role="status"></p>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="/scripts/salon.js"></script>{% endblock %}

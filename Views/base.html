@@ -464,15 +464,10 @@
                 });
             })();
         </script>
-        <h1>Welcome to Writophony</h1>
-        <button id="testButton">Test</button>
-        <script src="/socket.io/socket.io.js"></script>
-        <script>
-            const socket = io();
+        {% block content %}{% endblock %}
 
-            socket.on("connect", () => {
-                console.log("Connected to server");
-            });
-        </script>
+        <script src="/socket.io/socket.io.js"></script>
+        <script src="/scripts/ws-client.js"></script>
+        {% block scripts %}{% endblock %}
     </body>
 </html>

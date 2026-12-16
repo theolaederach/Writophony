@@ -208,12 +208,12 @@
   <!-- Seule logique de la page : ouvrir et fermer les popups -->
   <script>
     (function () {
-      var shop = document.getElementById('shop-overlay');
-      var profile = document.getElementById('profile-overlay');
-      var openShop = document.getElementById('open-shop');
-      var openProfile = document.getElementById('open-profile');
-      var current = null;
-      var lastTrigger = null;
+      let shop = document.getElementById('shop-overlay');
+      let profile = document.getElementById('profile-overlay');
+      let openShop = document.getElementById('open-shop');
+      let openProfile = document.getElementById('open-profile');
+      let current = null;
+      let lastTrigger = null;
 
       function open(overlay, trigger) {
         if (current) close(true);

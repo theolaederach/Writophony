@@ -1,7 +1,7 @@
 // Function: Démarre une partie et prépare le premier tour pour chaque joueur
-// Author: NPone29
-// Date: 04/12/2026
-// Version: 1.0
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv
+// Date: 16/12/2026
+// Version: 1.1
 
 module.exports = async (data, gameId) => {
 
@@ -16,7 +16,7 @@ module.exports = async (data, gameId) => {
         return data;
     }
 
-    if(game.users.length < 3) {
+    if (Object.keys(game.users).length < 3) {
         console.error('Not enough players to start the game.');
         return data;
     }
