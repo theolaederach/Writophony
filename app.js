@@ -1,18 +1,18 @@
 // Function: Fichier principal de l'application WritoPhony
 // Author: NPone29
-// Date: 18/11/2026
-// Version: 1.0
+// Date: 11/12/2026
+// Version: 1.1
 
 const express = require('express');
 const nunjucks = require('nunjucks');
 const http = require('http');
-const { Server } = require('socket.io');
+const socket = require('./socket');
 const isLoggedIn = require('./Functions/isLoggedIn');
 const { players } = require("./db/users.js");
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server);
+const io = socket.init(server);
 const port = 3000;
 
 // Configuration de Nunjucks (permet de pouvoir utiliser des templates HTML)
@@ -56,17 +56,14 @@ app.get('/logout', (req, res) => {
 });
 
 // Routes pour les profils et les parties
-app.use('/profiles', require('./Routes/profils'));
-app.use('/games', require('./Routes/games'));
+app.use('/profiles', require('./routes/profils'));
+app.use('/games', require('./routes/games'));
+app.use('/api', require('./routes/api'))
 
 
 //
 app.use(express.static(__dirname + '/public'));
 
-
-io.on('connection', (socket) => {
-    console.log('A user connected');
-});
 
 // Démarrage du serveur
 server.listen(port, () => {
