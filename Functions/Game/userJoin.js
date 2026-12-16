@@ -1,7 +1,7 @@
 // Function: Ajoute un utilisateur à la partie correspondante et retourne les données mises à jour
 // Author: NPone29
-// Date: 02/12/2026
-// Version: 1.0
+// Date: 04/12/2026
+// Version: 1.1
 
 module.exports = async (data, gameId, user) => {
     if (!data || !Array.isArray(data)) {
@@ -15,14 +15,14 @@ module.exports = async (data, gameId, user) => {
         return data;
     }
 
+    game.rounds_count += 1;
+
     // Ajouter l'utilisateur au jeu
     game.users[user.name] = {
-        id: game.game_id,
+        id: Object.keys(game.users).length + 1,
         name: user.name,
         userId: user.userId
     };
-
-    game.rounds_count += 1;
     
     return data;
 }

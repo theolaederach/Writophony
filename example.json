@@ -1,0 +1,74 @@
+{
+  "data": [
+    {
+      "name": "Crown of Stars",
+      "path": "frames/01_chrome.png",
+      "type": 1,
+      "rarity": 4,
+      "equiped": 0
+    },
+    {
+      "name": "Moonlit Cap",
+      "path": "frames/moon_cap.png",
+      "type": 1,
+      "rarity": 2,
+      "equiped": 0
+    },
+    {
+      "name": "Solar Bonnet",
+      "path": "frames/solar_bonnet.png",
+      "type": 1,
+      "rarity": 1,
+      "equiped": 1
+    },
+    {
+      "name": "Starlight Banner",
+      "path": "banner/starlight.png",
+      "type": 2,
+      "rarity": 3,
+      "equiped": 1
+    },
+    {
+      "name": "Nightfall Banner",
+      "path": "banner/nightfall.png",
+      "type": 2,
+      "rarity": 2,
+      "equiped": 0
+    },
+    {
+      "name": "Emerald Cap",
+      "path": "frames/emerald_cap.png",
+      "type": 1,
+      "rarity": 1,
+      "equiped": 0
+    },
+    {
+      "name": "Azure Banner",
+      "path": "banner/azure.png",
+      "type": 2,
+      "rarity": 2,
+      "equiped": 0
+    },
+    {
+      "name": "Golden Hat",
+      "path": "frames/golden_hat.png",
+      "type": 1,
+      "rarity": 3,
+      "equiped": 0
+    },
+    {
+      "name": "Crimson Banner",
+      "path": "banner/crimson.png",
+      "type": 2,
+      "rarity": 1,
+      "equiped": 0
+    },
+    {
+      "name": "Silver Specter Cap",
+      "path": "frames/silver_specter.png",
+      "type": 1,
+      "rarity": 2,
+      "equiped": 0
+    }
+  ]
+}

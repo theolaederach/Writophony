@@ -1,17 +1,21 @@
-// Function: Permet de retourner les données d'une nouvelle partie de jeu
+// Function: Ajoute une nouvelle partie de jeu aux données et retourne les données mises à jour
 // Author: NPone29
-// Date: 02/12/2026
-// Version: 1.0
+// Date: 04/12/2026
+// Version: 1.1
 
-module.exports = async (host, player_count, rounds_count, time_per_round = 60) => {
-  
-    const createId = require('./generateGameId');
+const createId = require('./generateGameId');
+
+module.exports = async (data, host, time_per_round = 60) => {
+
+    if (!data || !Array.isArray(data)) {
+        console.error('Invalid game data format. Expected an array.');
+        return data;
+    }
 
     const start_data = {
         "game_id": await createId(),
         "status": "waiting",
-        "player_count": player_count,
-        "rounds_count": rounds_count,
+        "rounds_count": 1,
         "current_round": 1,
         "time_per_round": time_per_round,
         "time_remaining": time_per_round,
@@ -26,5 +30,6 @@ module.exports = async (host, player_count, rounds_count, time_per_round = 60) =
         }
     }
 
-    return start_data
+    data.push(start_data);
+    return data;
 }

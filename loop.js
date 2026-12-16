@@ -1,9 +1,9 @@
 // Function: Fichier de boucle pour le jeu
 // Author: NPone29
-// Date: 02/12/2026
-// Version: 1.0
+// Date: 04/12/2026
+// Version: 1.1
 
-const { createGame, addSentenceGame, deleteGame, getData, saveGame, passNextRound } = require('./Functions/Game/__export__');
+const { addSentenceGame, deleteGame, getData, saveGame, passNextRound } = require('./Functions/Game/__export__');
 
 // Fonction pour attendre un certain temps
 const timeWait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -15,7 +15,6 @@ const gameLoop = async () => {
         await timeWait(1000)
 
         let data = await getData();
-        console.log(data)
 
         // Boucle pour chaque partie en cours
         for (const game of Object.values(data)) {

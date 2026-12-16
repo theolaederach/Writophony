@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" type="text/css" href="/css/login.css" />
+  <style>
+
+  </style>
+</head>
+<body>
+
+  <main class="card">
+    <div class="brand">
+      <img src="/assets/logo.png" alt="Logo Writophony">
+      <span>Writophony</span>
+    </div>
+
+    <h1 id="title">Connexion</h1>
+    <p class="lead" id="lead">Saisissez vos identifiants pour accéder à votre espace.</p>
+
+    <form id="auth-form" action="/auth/login" method="post" novalidate>
+      <div class="field">
+        <label for="username">Pseudo</label>
+        <input id="username" name="username" type="text" autocomplete="username"
+               placeholder="Votre pseudo" maxlength="20" required>
+        <p class="hint" id="username-hint" hidden>
+          De 3 à 20 caractères : lettres, chiffres, « _ » ou « - ».
+        </p>
+      </div>
+
+      <div class="field">
+        <label for="password">Mot de passe</label>
+        <div class="input-wrap">
+          <input id="password" name="password" type="password"
+                 autocomplete="current-password" placeholder="••••••••" required>
+          <button class="toggle" type="button" id="toggle" aria-label="Afficher le mot de passe">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+        </div>
+        <p class="hint" id="password-hint" hidden>4 caractères au minimum.</p>
+      </div>
+
+
+      <p class="message" id="message" role="alert" aria-live="polite"></p>
+
+      <button class="submit" type="submit" id="submit">Se connecter</button>
+    </form>
+
+    <p class="footer">
+      <span id="footer-text">Pas encore de compte ?</span>
+      <button class="switch" type="button" id="switch">Créer un compte</button>
+    </p>
+  </main>
+
+  <script src="/scripts/login.js"></script>
+</body>
+</html>
