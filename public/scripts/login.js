@@ -1,20 +1,25 @@
+// Function: Gère la page de connexion et d'inscription (bascule entre les deux, vérification et envoi du formulaire)
+// Author: theolaederach, NPone29
+// Date: 18/12/2026
+// Version: 1.1
+
 (function () {
-  var form = document.getElementById('auth-form');
-  var title = document.getElementById('title');
-  var lead = document.getElementById('lead');
-  var submit = document.getElementById('submit');
-  var switchButton = document.getElementById('switch');
-  var footerText = document.getElementById('footer-text');
-  var message = document.getElementById('message');
-  var username = document.getElementById('username');
-  var password = document.getElementById('password');
-  var usernameHint = document.getElementById('username-hint');
-  var passwordHint = document.getElementById('password-hint');
-  var mode = new URLSearchParams(window.location.search).get('mode') === 'signup' ? 'signup' : 'login';
+  const form = document.getElementById('auth-form');
+  const title = document.getElementById('title');
+  const lead = document.getElementById('lead');
+  const submit = document.getElementById('submit');
+  const switchButton = document.getElementById('switch');
+  const footerText = document.getElementById('footer-text');
+  const message = document.getElementById('message');
+  const username = document.getElementById('username');
+  const password = document.getElementById('password');
+  const usernameHint = document.getElementById('username-hint');
+  const passwordHint = document.getElementById('password-hint');
+  let mode = new URLSearchParams(window.location.search).get('mode') === 'signup' ? 'signup' : 'login';
 
   function setMode(nextMode) {
     mode = nextMode;
-    var signingUp = mode === 'signup';
+    const signingUp = mode === 'signup';
     title.textContent = signingUp ? 'Créer un compte' : 'Connexion';
     lead.textContent = signingUp
       ? 'Choisissez un pseudo et un mot de passe pour commencer.'
@@ -36,7 +41,7 @@
   });
 
   document.getElementById('toggle').addEventListener('click', function () {
-    var showing = password.type === 'text';
+    const showing = password.type === 'text';
     password.type = showing ? 'password' : 'text';
     this.setAttribute('aria-label', showing ? 'Afficher le mot de passe' : 'Masquer le mot de passe');
   });
@@ -48,8 +53,8 @@
     username.removeAttribute('aria-invalid');
     password.removeAttribute('aria-invalid');
 
-    var name = username.value.trim();
-    var secret = password.value;
+    const name = username.value.trim();
+    const secret = password.value;
     if (mode === 'signup' && !/^[A-Za-z0-9_-]{3,20}$/.test(name)) {
       username.setAttribute('aria-invalid', 'true');
       message.textContent = 'Le pseudo doit contenir 3 à 20 lettres, chiffres, _ ou -.';
@@ -69,12 +74,12 @@
 
     submit.disabled = true;
     try {
-      var response = await fetch(mode === 'signup' ? '/auth/signup' : '/auth/login', {
+      const response = await fetch(mode === 'signup' ? '/auth/signup' : '/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: name, password: secret })
       });
-      var result = await response.json();
+      const result = await response.json();
       if (!response.ok) {
         message.textContent = result.error || 'La demande a échoué. Réessayez.';
         message.classList.add('error');

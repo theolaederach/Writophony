@@ -157,3 +157,6 @@ vite.config.ts.timestamp-*
 
 # Fichier fix
 fixes.md
+
+# Backup de code
+/Backup

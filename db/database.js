@@ -1,3 +1,8 @@
+// Function: Ouvre la base de données SQLite et crée ou met à jour les tables nécessaires
+// Author: theolaederach, NPone29
+// Date: 18/12/2026
+// Version: 1.1
+
 const Database = require("better-sqlite3");
 const { readFileSync, existsSync } = require("node:fs");
 const path = require("node:path");
@@ -38,6 +43,12 @@ function openDatabase(dbPath) {
     );
     CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires_at ON auth_sessions (expires_at);
   `);
+
+  // Couleur de l'avatar choisie dans le profil (ajoutée aux bases déjà existantes)
+  const columns = db.prepare("PRAGMA table_info(players)").all().map((c) => c.name);
+  if (!columns.includes("avatar_color")) {
+    db.exec("ALTER TABLE players ADD COLUMN avatar_color TEXT");
+  }
 
   return db;
 }

@@ -1,11 +1,13 @@
 // Function: Ajoute une nouvelle partie de jeu aux données et retourne les données mises à jour
 // Author: NPone29
-// Date: 04/12/2026
-// Version: 1.1
+// Date: 18/12/2026
+// Version: 1.2
 
 const createId = require('./generateGameId');
 
-module.exports = async (data, host, time_per_round = 60) => {
+const config = require('./config');
+
+module.exports = async (data, host, time_per_round = config.DEFAULT_TIME, max_length = config.DEFAULT_LENGTH, laps = config.DEFAULT_LAPS, max_players = config.DEFAULT_SIZE) => {
 
     if (!data || !Array.isArray(data)) {
         console.error('Invalid game data format. Expected an array.');
@@ -15,8 +17,12 @@ module.exports = async (data, host, time_per_round = 60) => {
     const start_data = {
         "game_id": await createId(),
         "status": "waiting",
-        "rounds_count": 1,
+        "laps": laps,
+        "rounds_count": laps,
+        "max_length": max_length,
+        "max_players": max_players,
         "current_round": 1,
+        "host": host.name,
         "time_per_round": time_per_round,
         "time_remaining": time_per_round,
         "users": {

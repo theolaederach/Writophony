@@ -17,6 +17,8 @@
     </button>
   </div>
 
+  <p class="lobby-notice" id="notice" role="status" hidden></p>
+
   <div class="lobby-title">
     <h1>Parties disponibles</h1>
     <span>{{ liste | length }} partie{{ "s" if liste | length > 1 else "" }}</span>
@@ -27,9 +29,10 @@
     <article class="lobby-card">
       <header class="lobby-head">
         <div class="lobby-host">
-          <div class="lobby-avatar" aria-hidden="true">
-            <svg class="ico" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          </div>
+          <span class="player-avatar player-avatar--sm{% if p.look.frame %} has-frame{% endif %}" style="--player-color: {{ p.look.color }}" aria-hidden="true">
+            <span class="player-avatar-letter">{{ p.hote[0] | upper }}</span>
+            {% if p.look.frame %}<img class="player-avatar-frame" src="/assets/cosmetics/{{ p.look.frame }}" alt="" />{% endif %}
+          </span>
           <div>
             <div class="lobby-host-name">{{ p.hote }}</div>
             <div class="lobby-host-role">Hôte de la partie</div>
@@ -46,9 +49,16 @@
       </header>
 
       <div class="lobby-body">
+        {# La bannière du salon est celle de l'hôte #}
+        {% if p.look.banner %}
+        <div class="lobby-thumb has-banner" aria-hidden="true">
+          <img src="/assets/cosmetics/{{ p.look.banner }}" alt="" />
+        </div>
+        {% else %}
         <div class="lobby-thumb" aria-hidden="true">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
         </div>
+        {% endif %}
 
         <div class="lobby-info">
           <h2 class="lobby-mode">{{ p.mode }}</h2>
@@ -59,7 +69,7 @@
             </li>
             <li>
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5h16v2"/><path d="M12 5v14"/><path d="M9 19h6"/></svg>
-              {{ p.lettres }} lettres max
+              {{ p.caracteres }} caractères max
             </li>
             <li>
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>

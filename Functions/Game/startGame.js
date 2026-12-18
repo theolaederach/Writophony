@@ -1,7 +1,7 @@
 // Function: Démarre une partie et prépare le premier tour pour chaque joueur
 // Author: NPone29, theolaederach, aurelien-nicollas-cpnv
-// Date: 16/12/2026
-// Version: 1.1
+// Date: 18/12/2026
+// Version: 1.2
 
 module.exports = async (data, gameId) => {
 
@@ -22,6 +22,7 @@ module.exports = async (data, gameId) => {
     }
 
     game.status = "playing"
+    game.rounds_count = Object.keys(game.users).length * (game.laps ?? 1);
 
     if (!game.rounds[game.current_round]) {
         game.rounds[game.current_round] = {};

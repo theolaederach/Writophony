@@ -1,7 +1,11 @@
 // Function: Fichier principal de l'application WritoPhony
 // Author: NPone29, theolaederach, aurelien-nicollas-cpnv
-// Date: 16/12/2026
-// Version: 1.2
+// Date: 18/12/2026
+// Version: 1.3
+
+// Charger les variables du fichier .env
+process.loadEnvFile();
+
 
 const express = require("express");
 const nunjucks = require("nunjucks");
@@ -11,19 +15,16 @@ const isLoggedIn = require("./Functions/isLoggedIn");
 const sessionManager = require("./Functions/authSession");
 const gameLoop = require("./loop");
 
-const { players, get_money } = require("./db/users.js");
-const {
-  getAllCosmetics,
-  buyCosmetics,
-  getInventory,
-  getEquippedCosmetics,
-  equipCosmetic,
-} = require("./db/cosmetics.js");
+const { players, set_avatar_color } = require("./db/users.js");
+const { getPlayerLook } = require("./Functions/playerLook");
+const config = require("./Functions/Game/config");
+const { buyCosmetics, equipCosmetic } = require("./db/cosmetics.js");
+const getCosmeticsState = require("./Functions/getCosmeticsState");
 
 const app = express();
 const server = http.createServer(app);
 const io = socket.init(server);
-const port = 3000;
+const port = Number(process.env.PORT) || 3000;
 
 // Configuration de Nunjucks (permet de pouvoir utiliser des templates HTML)
 nunjucks.configure("Views", {
@@ -48,15 +49,18 @@ app.get("/", isLoggedIn, async (req, res) => {
     .filter((g) => g.status === "waiting")
     .map((g) => {
       const users = Object.values(g.users);
+      const host = users.find((u) => u.name === g.host);
       return {
         id: g.game_id,
-        hote: users.find((u) => u.id === 1)?.name,
+        hote: host?.name,
+        // Avatar et bannière de l'hôte : la bannière de l'hôte est celle du salon
+        look: host ? getPlayerLook(host.userId, host.name) : null,
         mode: "Classique",
         secondes: g.time_per_round,
-        lettres: 120,
-        phrases: users.length, // 1 tour par joueur
+        caracteres: g.max_length ?? config.DEFAULT_LENGTH,
+        phrases: users.length * (g.laps ?? 1), // phrases par histoire : tours par joueur × joueurs
         joueurs: users.length,
-        max: 8,
+        max: g.max_players ?? config.MAX_PLAYERS,
         privee: false,
       };
     });
@@ -85,6 +89,17 @@ app.post("/equipCosmetics", isLoggedIn, async (req, res) => {
     return res.json({ ...getCosmeticsState(req.user.id), cosmeticId });
   } catch (e) {
     return res.status(400).json({ error: e.message });
+  }
+});
+
+// Couleur de l'avatar choisie dans le profil
+app.post("/profile/color", isLoggedIn, (req, res) => {
+  const color = typeof req.body.color === "string" ? req.body.color : "";
+  try {
+    set_avatar_color(req.user.id, color);
+    return res.json({ color: color.toLowerCase() });
+  } catch {
+    return res.status(400).json({ error: "Couleur invalide." });
   }
 });
 

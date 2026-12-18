@@ -17,6 +17,7 @@ CREATE TABLE players (
     money         INTEGER NOT NULL DEFAULT 0 CHECK (money >= 0),
     banner_id     INTEGER REFERENCES cosmetics (id) ON DELETE SET NULL,
     frame_id      INTEGER REFERENCES cosmetics (id) ON DELETE SET NULL,
+    avatar_color  TEXT,
     created_at    TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
