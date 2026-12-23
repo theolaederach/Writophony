@@ -1,11 +1,10 @@
-// Function: Lit et retourne les données des parties depuis le fichier game.json
-// Author: NPone29
-// Date: 02/12/2026
-// Version: 1.0
+// Function: Retourne les données des parties (stockées en mémoire)
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
+// Date: 16/12/2026
+// Version: 1.1
 
-const fs = require('fs');
-const path = require('path');
+const store = require('./store');
 
-module.exports = async (filePath = path.join(__dirname, '../../Test/game.json')) => {
-    return await JSON.parse(fs.readFileSync(filePath, 'utf8'));
+module.exports = async () => {
+    return store.get();
 }

@@ -1,5 +1,5 @@
 // Function: Génère un ID unique pour chaque partie (ce code a été repris de mon générateur d'ID pour mon bot Discord.)
-// Author: NPone29
+// Author: NPone29, Nathan-Morael, leonardyw
 // Date: 27/11/2026
 // Version: 1.0
 

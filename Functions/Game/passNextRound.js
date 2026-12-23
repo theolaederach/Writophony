@@ -1,7 +1,9 @@
 // Function: Passe la partie au tour suivant (ou la termine) et prépare la rotation des histoires
-// Author: NPone29
+// Author: NPone29, Nathan-Morael, leonardyw
 // Date: 02/12/2026
 // Version: 1.0
+
+const { seats, prepareRound } = require('./modes');
 
 module.exports = async (data, gameId) => {
     if (!data || !Array.isArray(data)) {
@@ -26,23 +28,26 @@ module.exports = async (data, gameId) => {
     const previousRound = game.current_round;
     game.current_round += 1;
 
-    // Une histoire par joueur présent dans la partie
-    const n = Object.keys(game.users).length;
+    // Une histoire par place (joueur, ou équipe en Duo)
+    const n = seats(game).length;
 
     if (!game.rounds[game.current_round]) {
         game.rounds[game.current_round] = {};
     }
 
-    for (const user of Object.values(game.users)) {
-        // Story du tour précédent ; à défaut, chaque joueur commence par sa propre histoire
-        const previousStory = game.rounds[previousRound]?.[user.name]?.story ?? user.id;
+    for (const seat of seats(game)) {
+        // Story du tour précédent ; à défaut, chaque place commence par sa propre histoire
+        const previousStory = game.rounds[previousRound]?.[seat.key]?.story ?? seat.id;
         const nextStory = previousStory >= n ? 1 : previousStory + 1;
 
-        game.rounds[game.current_round][user.name] = {
+        game.rounds[game.current_round][seat.key] = {
             sentence: "",
             story: nextStory
         };
     }
+
+    // Mot à placer, meme, phrase précédente masquée… selon le mode
+    prepareRound(game);
 
     return data;
 }

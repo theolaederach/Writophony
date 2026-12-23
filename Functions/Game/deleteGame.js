@@ -1,5 +1,5 @@
 // Function: Supprime une partie des données et retourne les données mises à jour
-// Author: NPone29
+// Author: NPone29, Nathan-Morael, leonardyw
 // Date: 02/12/2026
 // Version: 1.0
 

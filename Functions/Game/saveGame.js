@@ -1,12 +1,10 @@
-// Function: Enregistre les données des parties dans le fichier game.json
-// Author: NPone29
-// Date: 02/12/2026
-// Version: 1.0
+// Function: Enregistre les données des parties (en mémoire)
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
+// Date: 16/12/2026
+// Version: 1.1
 
-const fs = require('fs');
-const path = require('path');
-const filePath = path.join(__dirname, '../../Test/game.json');
+const store = require('./store');
 
 module.exports = async (data) => {
-    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+    store.set(data);
 }

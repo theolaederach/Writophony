@@ -1,27 +1,31 @@
 // Function: Fichier principal de l'application WritoPhony
-// Author: NPone29
-// Date: 18/11/2026
-// Version: 1.0
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
+// Date: 18/12/2026
+// Version: 1.3
+
+// Charger les variables du fichier .env
+process.loadEnvFile();
+
 
 const express = require("express");
 const nunjucks = require("nunjucks");
 const http = require("http");
-const { Server } = require("socket.io");
+const socket = require("./socket");
 const isLoggedIn = require("./Functions/isLoggedIn");
+const safeRedirect = require("./Functions/safeRedirect");
 const sessionManager = require("./Functions/authSession");
+const gameLoop = require("./loop");
 
-const { players, get_money } = require("./db/users.js");
-const {
-  getAllCosmetics,
-  buyCosmetics,
-  getInventory,
-  getEquippedCosmetics,
-  equipCosmetic,
-} = require("./db/cosmetics.js");
+const { players, set_avatar_color } = require("./db/users.js");
+const { getPlayerLook } = require("./Functions/playerLook");
+const config = require("./Functions/Game/config");
+const { buyCosmetics, equipCosmetic } = require("./db/cosmetics.js");
+const getCosmeticsState = require("./Functions/getCosmeticsState");
+const { recordProgress } = require("./Functions/Achievements/progress");
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server);
+const io = socket.init(server);
 const port = Number(process.env.PORT) || 3000;
 
 // Configuration de Nunjucks (permet de pouvoir utiliser des templates HTML)
@@ -38,27 +42,33 @@ app.use(sessionManager.load);
 players.deleteExpiredSessions();
 
 // Route principale
-app.get("/", isLoggedIn, (req, res) => {
-  const data = {
-    player: {
-      name: req.user.name,
-      money: get_money(req.user.id),
-      ...getEquippedCosmetics(req.user.id),
-    },
-    shop: getAllCosmetics(req.user.id),
-    inventory: getInventory(req.user.id),
-  };
-  res.render("base.html", data);
-});
+const { getData } = require("./Functions/Game/__export__");
+const getPageData = require("./Functions/pageData");
 
-function getCosmeticsState(playerId) {
-  return {
-    newMoney: get_money(playerId),
-    shop: getAllCosmetics(playerId),
-    inventory: getInventory(playerId),
-    equipped: getEquippedCosmetics(playerId),
-  };
-}
+app.get("/", isLoggedIn, async (req, res) => {
+  const games = await getData();
+  const parties = games
+    // Les parties privées ne sont pas listées : on les rejoint avec leur code
+    .filter((g) => g.status === "waiting" && !g.private)
+    .map((g) => {
+      const users = Object.values(g.users);
+      const host = users.find((u) => u.name === g.host);
+      return {
+        id: g.game_id,
+        hote: host?.name,
+        // Avatar et bannière de l'hôte : la bannière de l'hôte est celle du salon
+        look: host ? getPlayerLook(host.userId, host.name) : null,
+        mode: (config.MODES[g.mode] ?? config.MODES[config.DEFAULT_MODE]).label,
+        secondes: g.time_per_round,
+        caracteres: g.max_length ?? config.DEFAULT_LENGTH,
+        phrases: users.length * (g.laps ?? 1), // phrases par histoire : tours par joueur × joueurs
+        joueurs: users.length,
+        max: g.max_players ?? config.MAX_PLAYERS,
+        privee: false,
+      };
+    });
+  res.render("acceuil.html", { ...getPageData(req.user), parties });
+});
 
 app.post("/buyCosmetics", isLoggedIn, async (req, res) => {
   const cosmeticId = Number(req.body.cosmeticId);
@@ -66,6 +76,8 @@ app.post("/buyCosmetics", isLoggedIn, async (req, res) => {
     return res.status(400).json({ error: "Missing cosmetic id" });
   try {
     buyCosmetics(req.user.id, cosmeticId);
+    // Succès de collection (nombre de cosmétiques possédés)
+    recordProgress(req.user.id);
     res.json({ ...getCosmeticsState(req.user.id), cosmeticId });
   } catch (e) {
     res.status(400).json({ error: e.message });
@@ -85,17 +97,30 @@ app.post("/equipCosmetics", isLoggedIn, async (req, res) => {
   }
 });
 
+// Couleur de l'avatar choisie dans le profil
+app.post("/profile/color", isLoggedIn, (req, res) => {
+  const color = typeof req.body.color === "string" ? req.body.color : "";
+  try {
+    set_avatar_color(req.user.id, color);
+    return res.json({ color: color.toLowerCase() });
+  } catch {
+    return res.status(400).json({ error: "Couleur invalide." });
+  }
+});
+
 // Connexion
 app.get("/login", (req, res) => {
   if (req.user) {
-    return res.redirect("/");
+    return res.redirect(safeRedirect(req.query.next));
   }
   res.render("login.html");
 });
 
 // L'inscription utilise le même formulaire que la connexion.
 app.get("/register", (req, res) => {
-  res.redirect(req.user ? "/" : "/login?mode=signup");
+  const next = safeRedirect(req.query.next, null);
+  if (req.user) return res.redirect(next ?? "/");
+  res.redirect(next ? `/login?mode=signup&next=${encodeURIComponent(next)}` : "/login?mode=signup");
 });
 
 app.post("/auth/signup", async (req, res) => {
@@ -118,7 +143,7 @@ app.post("/auth/signup", async (req, res) => {
     const id = await players.createPlayer(username, password);
     const player = { id, name: username };
     sessionManager.issue(req, res, player);
-    return res.status(201).json({ redirect: "/" });
+    return res.status(201).json({ redirect: safeRedirect(req.body.next) });
   } catch (error) {
     if (error.message === "name already taken") {
       return res.status(409).json({ error: "Ce pseudo est déjà utilisé." });
@@ -146,7 +171,7 @@ app.post("/auth/login", async (req, res) => {
         .json({ error: "Pseudo ou mot de passe incorrect." });
     }
     sessionManager.issue(req, res, player);
-    return res.json({ redirect: "/" });
+    return res.json({ redirect: safeRedirect(req.body.next) });
   } catch (error) {
     console.error("Login failed:", error.message);
     return res.status(500).json({ error: "La connexion a échoué." });
@@ -158,9 +183,12 @@ app.post("/logout", (req, res) => {
   res.redirect("/login");
 });
 
-// Routes pour les profils et les parties
+// Routes pour les profils, les parties et l'api
 app.use("/profiles", require("./Routes/profils"));
 app.use("/games", require("./Routes/games"));
+app.use("/api", require("./Routes/api"));
+app.use("/achievements", require("./Routes/achievements"));
+app.use("/leaderboard", require("./Routes/leaderboard"));
 
 io.use((socket, next) => {
   const user = sessionManager.getUser(socket.handshake.headers.cookie);
@@ -172,14 +200,11 @@ io.use((socket, next) => {
 });
 
 io.on("connection", (socket) => {
-  console.log("A user connected");
+  console.log(`${socket.data.user.name} connected`);
 });
 
-// Démarrage du serveur
-if (require.main === module) {
-  server.listen(port, () => {
-    console.log(`[WritoPhony] Server is running on http://localhost:${port}`);
-  });
-}
-
-module.exports = { app, server, io };
+// Démarrage du serveur et de la boucle de jeu
+server.listen(port, () => {
+  console.log(`[WritoPhony] Server is running on http://localhost:${port}`);
+  gameLoop();
+});

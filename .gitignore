@@ -154,3 +154,9 @@ vite.config.ts.timestamp-*
 
 # Fichier test socket
 /Test/socket_test
+
+# Fichier fix
+fixes.md
+
+# Backup de code
+/Backup

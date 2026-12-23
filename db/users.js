@@ -1,3 +1,8 @@
+// Function: Gestion des joueurs en base : comptes, mots de passe, pièces et couleur de l'avatar
+// Author: theolaederach, NPone29, Nathan-Morael, leonardyw
+// Date: 18/12/2026
+// Version: 1.1
+
 const crypto = require("node:crypto");
 const { promisify } = require("node:util");
 const bcrypt = require("bcryptjs");
@@ -152,6 +157,31 @@ function get_money(player_id) {
   }
 }
 
+// Ajoute des pièces à un joueur (récompenses de fin de partie)
+function add_money(player_id, amount) {
+  if (!Number.isSafeInteger(amount) || amount <= 0) return;
+  db.prepare("UPDATE players SET money = money + ? WHERE id = ?").run(
+    amount,
+    player_id,
+  );
+}
+
+// Couleur de l'avatar choisie dans le profil (null si jamais choisie)
+function get_avatar_color(player_id) {
+  const row = db
+    .prepare("SELECT avatar_color FROM players WHERE id = ?")
+    .get(player_id);
+  return row ? row.avatar_color : null;
+}
+
+function set_avatar_color(player_id, color) {
+  if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error("Invalid color");
+  db.prepare("UPDATE players SET avatar_color = ? WHERE id = ?").run(
+    color.toLowerCase(),
+    player_id,
+  );
+}
+
 const players = createPlayers(db);
 
 module.exports = {
@@ -160,4 +190,7 @@ module.exports = {
   hashPassword,
   verifyPassword,
   get_money,
+  add_money,
+  get_avatar_color,
+  set_avatar_color,
 };

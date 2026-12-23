@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div id="salon" data-game-id="{{ gameId }}" data-me="{{ player.name }}">
+
+  <!-- Salon d'attente -->
+  <main class="room" id="view-lobby">
+    <section class="room-hero" id="room-hero">
+      <!-- Bannière du salon : celle de l'hôte -->
+      <div class="room-hero-banner" id="room-banner" aria-hidden="true"></div>
+      <div class="room-intro">
+        <p class="room-eyebrow">Salon d'attente</p>
+        <h1 class="room-title">Préparez vos plumes</h1>
+        <p class="room-sub" id="lobby-hint">En attente des joueurs…</p>
+      </div>
+
+      <div class="room-code">
+        <span class="room-code-label">Code de la partie</span>
+        <strong class="room-code-value">{{ gameId }}</strong>
+        <button class="btn btn--small" id="copy-link" type="button">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
+          <span id="copy-label">Copier le lien</span>
+        </button>
+        <button class="btn btn--small" id="show-qr" type="button" aria-expanded="false" aria-controls="room-qr">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>
+          <span>QR code</span>
+        </button>
+        <button class="btn btn--small btn--ghost-red" id="leave" type="button">Quitter le salon</button>
+      </div>
+
+      <!-- Comme sur Kahoot : les amis scannent le QR code ou tapent le code sur l'accueil -->
+      <div class="room-qr" id="room-qr" hidden>
+        <img id="room-qr-img" alt="QR code pour rejoindre la partie {{ gameId }}" width="180" height="180" />
+        <div class="room-qr-text">
+          <strong>Scanne pour rejoindre</strong>
+          <span>ou tape le code <b>{{ gameId }}</b> dans « Rejoindre avec un code » sur l'accueil.</span>
+          <small id="room-qr-private" hidden>🔒 Partie privée : elle n'apparaît pas dans la liste des parties.</small>
+        </div>
+      </div>
+    </section>
+
+    <div class="room-grid">
+      <section class="room-panel" aria-labelledby="room-players-title">
+        <header class="room-panel-head">
+          <h2 id="room-players-title">Joueurs</h2>
+          <span class="pill pill--accent" id="player-count">1 / 8</span>
+        </header>
+        <ul class="room-players" id="players"></ul>
+      </section>
+
+      <aside class="room-panel room-side" aria-labelledby="room-settings-title">
+        <header class="room-panel-head">
+          <h2 id="room-settings-title">Paramètres</h2>
+        </header>
+
+        <label class="room-toggle" for="private-toggle">
+          <input type="checkbox" id="private-toggle" disabled />
+          <span class="room-toggle-text">
+            <strong>🔒 Partie privée</strong>
+            <small>Invisible dans la liste : on la rejoint seulement avec le code ou le QR code.</small>
+          </span>
+        </label>
+
+        <label class="room-field" for="mode-select">
+          <span>Mode de jeu</span>
+          <select id="mode-select" disabled>
+            {% for key, m in modes %}<option value="{{ key }}">{{ m.label }}</option>{% endfor %}
+          </select>
+          <small class="room-mode-desc" id="mode-desc"></small>
+        </label>
+
+        <label class="room-field" for="hidden-select" id="hidden-field" hidden>
+          <span>Mots cachés dans la phrase reçue</span>
+          <select id="hidden-select" disabled>
+            {% for h in hiddenOptions %}<option value="{{ h }}">{{ h }} % des mots</option>{% endfor %}
+          </select>
+        </label>
+
+        <label class="room-field" for="time-select">
+          <span>Temps par tour</span>
+          <select id="time-select" disabled>
+            {% for t in timeOptions %}<option value="{{ t }}">{{ t }} secondes</option>{% endfor %}
+          </select>
+        </label>
+
+        <label class="room-field" for="size-select">
+          <span>Taille du salon</span>
+          <select id="size-select" disabled>
+            {% for s in sizeOptions %}<option value="{{ s }}">{{ s }} joueurs</option>{% endfor %}
+          </select>
+        </label>
+
+        <label class="room-field" for="laps-select">
+          <span>Tours par joueur</span>
+          <select id="laps-select" disabled>
+            {% for l in lapsOptions %}<option value="{{ l }}">{{ l }} tour{% if l > 1 %}s{% endif %}</option>{% endfor %}
+          </select>
+        </label>
+
+        <label class="room-field" for="length-select">
+          <span>Caractères max par phrase</span>
+          <select id="length-select" disabled>
+            {% for c in lengthOptions %}<option value="{{ c }}">{{ c }} caractères</option>{% endfor %}
+          </select>
+        </label>
+
+        <ul class="room-rules">
+          <li><strong id="rule-rounds">1</strong> tours au total (<span id="rule-laps">1</span> par <span id="rule-seat">joueur</span>)</li>
+          <li id="rule-mode" hidden></li>
+          <li><strong id="rule-length">{{ maxLength }}</strong> caractères max par phrase</li>
+          <li><strong>+1</strong> pièce par like reçu sur tes phrases</li>
+          <li>Bonus pour la phrase et l'histoire les plus likées</li>
+        </ul>
+
+        <div class="room-start">
+          <div class="room-progress" aria-hidden="true"><i id="room-progress-bar"></i></div>
+          <p class="room-need" id="room-need"></p>
+          <button class="btn btn--accent btn--block" id="start" type="button" hidden>Lancer la partie</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Écran d'un tour -->
+  <main class="game" id="view-round" hidden>
+    <div class="game-bar">
+      <div class="game-meta">
+        <span class="pill pill--accent" id="round-label">Tour 1 / 1</span>
+        <span class="game-mode" id="game-mode">Mode Classique</span>
+      </div>
+      <div class="timer" id="timer">
+        <strong id="timer-text">0:00</strong>
+        <div class="timer-bar"><i id="timer-bar" style="width:100%"></i></div>
+      </div>
+    </div>
+
+    <!-- Avertissement des dernières secondes -->
+    <div class="time-warning" id="time-warning" role="alert" hidden>
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/></svg>
+      <span id="time-warning-text">Plus que 10 secondes !</span>
+    </div>
+    
+    <!-- Joueurs qui ont déjà envoyé leur phrase pour ce tour -->
+    <section class="sent" aria-labelledby="sent-title">
+      <h2 class="history-label" id="sent-title">Phrases envoyées : <span id="sent-count">0 / 0</span></h2>
+      <ul class="sent-list" id="sent-list"></ul>
+      <p class="sent-all" id="sent-all" role="status" hidden>Tout le monde a envoyé sa phrase ! Tour suivant dans un instant…</p>
+    </section>
+
+    <!-- Mode Duo : l'équipe du joueur -->
+    <p class="twist twist--team" id="team-block" hidden></p>
+
+    <section class="history" id="previous-block" aria-labelledby="history-label">
+      <h2 class="history-label" id="history-label">Dernière phrase écrite</h2>
+      <div class="history-item">
+        <div class="history-body">
+          <div class="history-author">???</div>
+          <p class="bubble" id="previous"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mode Meme : le meme du joueur pour ce tour -->
+    <figure class="twist twist--meme" id="meme-block" hidden>
+      <span class="twist-label">🎭 Ton meme pour ce tour</span>
+      <img class="meme-img" id="meme-img" alt="" referrerpolicy="no-referrer">
+      <figcaption class="twist-text" id="meme-text"></figcaption>
+    </figure>
+
+    <section class="turn" aria-labelledby="turn-title">
+      <h1 class="turn-title" id="turn-title">C'est ton tour !</h1>
+      <!-- Mode Mot imposé : le mot à placer dans la phrase -->
+      <p class="twist twist--word" id="word-block" hidden>
+        Ton mot : <strong id="word-text"></strong> <span class="twist-check" id="word-check"></span>
+      </p>
+      <p class="turn-hint" id="turn-hint">Continue l'histoire en une seule phrase.</p>
+
+      <div class="turn-form">
+        <label class="visually-hidden" for="sentence">Ta phrase</label>
+        <textarea id="sentence" rows="4" maxlength="{{ maxLength }}"></textarea>
+        <div class="turn-foot">
+          <span class="counter" id="counter-wrap"><strong id="counter">0</strong> / <span id="counter-max">{{ maxLength }}</span> caractères</span>
+          <div class="turn-actions">
+            <button class="btn" id="edit" type="button" hidden>Modifier</button>
+            <button class="btn-send" id="send" type="button">Envoyer</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Résultats : l'hôte fait défiler les histoires une phrase à la fois -->
+  <main class="album" id="view-results" hidden>
+    <aside class="album-side" aria-labelledby="album-side-title">
+      <h2 class="album-side-title" id="album-side-title">Joueurs</h2>
+      <ul class="album-players" id="album-players"></ul>
+    </aside>
+
+    <section class="album-stage" aria-labelledby="album-title">
+      <header class="album-head">
+        <h1 class="album-title" id="album-title">Histoire</h1>
+        <span class="pill pill--accent" id="album-progress">Histoire 1 / 1</span>
+      </header>
+
+      <div class="album-lines" id="album-lines" aria-live="polite"></div>
+
+      <footer class="album-foot">
+        <p class="album-hint" id="album-hint"></p>
+        <button class="btn btn--accent" id="reveal-next" type="button" hidden>Suivant</button>
+        <button class="btn btn--accent" id="back-lobby" type="button" hidden>Retour au salon</button>
+        <a class="btn" id="album-home" href="/" hidden>Quitter</a>
+      </footer>
+    </section>
+  </main>
+
+  <p id="message" role="status"></p>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="/scripts/salon.js"></script>{% endblock %}

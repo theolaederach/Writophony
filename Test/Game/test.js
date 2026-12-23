@@ -1,5 +1,5 @@
 // Function: Fichier de test pour les fonctions de jeu
-// Author: NPone29
+// Author: NPone29, Nathan-Morael, leonardyw
 // Date: 04/12/2026
 // Version: 1.0
 
