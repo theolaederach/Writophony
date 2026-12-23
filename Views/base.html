@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link
             rel="stylesheet"
-            href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=shopping_cart,person"
+            href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=leaderboard,person,shopping_cart"
         />
         <title>Writophony – Partie</title>
         <link rel="stylesheet" type="text/css" href="/css/style.css" />
@@ -19,6 +19,16 @@
             </a>
 
             <nav class="actions" aria-label="Navigation principale">
+                <button
+                    class="btn"
+                    type="button"
+                    id="open-leaderboard"
+                    aria-haspopup="dialog"
+                >
+                    <span class="material-symbols-outlined">leaderboard</span>
+                    <span>Classement</span>
+                </button>
+
                 <button
                     class="btn"
                     type="button"
@@ -234,12 +244,31 @@
 
                 <div class="profile-stats">
                     <div class="profile-stat">
-                        <strong>-</strong><span>Parties jouées</span>
+                        <strong data-stat="games_played">{{ achievements.gamesPlayed }}</strong><span>Parties jouées</span>
                     </div>
                     <div class="profile-stat">
-                        <strong>-</strong><span>Total de likes</span>
+                        <strong data-stat="likes_received">{{ achievements.likes }}</strong><span>Total de likes</span>
+                    </div>
+                    <div class="profile-stat">
+                        <strong data-achievements-count>{{ achievements.unlocked }}/{{ achievements.total }}</strong><span>Succès débloqués</span>
                     </div>
                 </div>
+
+                <div class="profile-section-head">
+                    <h3>Mes badges</h3>
+                </div>
+                <div class="badge-strip" data-badge-strip>
+                    {% for badge in achievements.badges %}
+                    <span class="badge badge--{{ badge.tierKey }}" title="{{ badge.name }} ({{ badge.tierLabel }})">{{ badge.icon }}</span>
+                    {% else %}
+                    <span class="badge-empty">Aucun badge pour l'instant : joue une partie pour débloquer tes premiers succès !</span>
+                    {% endfor %}
+                </div>
+                <button class="btn achievements-open" type="button" id="open-achievements" aria-haspopup="dialog">
+                    <span aria-hidden="true">🏆</span>
+                    <span>Succès &amp; badges</span>
+                    <span class="achievements-pill" data-claim-pill{% if not achievements.toClaim %} hidden{% endif %}>{{ achievements.toClaim }} à récupérer</span>
+                </button>
 
                 <div class="profile-section-head">
                     <h3>Ma collection</h3>
@@ -296,6 +325,84 @@
             </div>
         </div>
 
+        <!-- Popup Succès & badges (contenu chargé par /scripts/achievements.js) -->
+        <div class="modal-overlay" id="achievements-overlay" aria-hidden="true">
+            <div
+                class="modal modal--achievements"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="achievements-title"
+            >
+                <div class="modal-head">
+                    <div class="shop-balance">
+                        <span class="coin" aria-hidden="true"></span
+                        ><strong>{% if player.money %} {{ player.money }} {% else %}0{% endif %}</strong
+                        ><span>pièces d'or</span>
+                    </div>
+                    <h2 class="modal-title" id="achievements-title">Succès &amp; badges</h2>
+                    <button
+                        class="modal-close"
+                        type="button"
+                        data-close
+                        aria-label="Fermer les succès"
+                    >
+                        <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <div id="achievements-body">
+                    <p class="achievements-loading">Chargement…</p>
+                </div>
+            </div>
+        </div>
+        <div class="achievement-toasts" id="achievement-toasts" aria-live="polite"></div>
+
+        <!-- Popup Classement (contenu chargé par /scripts/leaderboard.js) -->
+        <div class="modal-overlay" id="leaderboard-overlay" aria-hidden="true">
+            <div
+                class="modal modal--leaderboard"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="leaderboard-title"
+            >
+                <div class="modal-head">
+                    <h2 class="modal-title" id="leaderboard-title">Classement</h2>
+                    <button
+                        class="modal-close"
+                        type="button"
+                        data-close
+                        aria-label="Fermer le classement"
+                    >
+                        <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <div id="leaderboard-body">
+                    <p class="achievements-loading">Chargement…</p>
+                </div>
+            </div>
+        </div>
+
         <script src="/scripts/avatar.js"></script>
         <!-- Logique commune : popups, achats, équipement et couleur de l'avatar -->
         <script>
@@ -304,6 +411,10 @@
                 const profile = document.getElementById("profile-overlay");
                 const openShop = document.getElementById("open-shop");
                 const openProfile = document.getElementById("open-profile");
+                const achievements = document.getElementById("achievements-overlay");
+                const openAchievements = document.getElementById("open-achievements");
+                const leaderboard = document.getElementById("leaderboard-overlay");
+                const openLeaderboard = document.getElementById("open-leaderboard");
                 let current = null;
                 let lastTrigger = null;
 
@@ -318,6 +429,11 @@
 
                 function close(silent) {
                     if (!current) return;
+                    // Les succès s'ouvrent depuis le profil : en les fermant, on revient au profil
+                    if (!silent && current === achievements) {
+                        open(profile, lastTrigger);
+                        return;
+                    }
                     current.classList.remove("is-open");
                     current.setAttribute("aria-hidden", "true");
                     current = null;
@@ -328,9 +444,20 @@
                     open(shop, openShop);
                 });
 
+                // Classement : rechargé à chaque ouverture
+                openLeaderboard.addEventListener("click", function () {
+                    open(leaderboard, openLeaderboard);
+                    if (window.loadLeaderboard) window.loadLeaderboard();
+                });
+
                 // Open profile modal (bouton "Profil" ou avatar de la barre du haut)
                 openProfile.addEventListener("click", function () {
                     open(profile, openProfile);
+                });
+                // Succès & badges (depuis le profil) : la liste est rechargée à chaque ouverture
+                openAchievements.addEventListener("click", function () {
+                    open(achievements, openAchievements);
+                    if (window.loadAchievements) window.loadAchievements();
                 });
                 const openProfileAvatar = document.getElementById("open-profile-avatar");
                 openProfileAvatar.addEventListener("click", function () {
@@ -502,7 +629,7 @@
                         open(shop, this);
                     });
 
-                [shop, profile].forEach(function (overlay) {
+                [shop, profile, achievements, leaderboard].forEach(function (overlay) {
                     overlay.addEventListener("click", function (e) {
                         if (e.target === overlay) close();
                     });
@@ -522,6 +649,8 @@
 
         <script src="/socket.io/socket.io.js"></script>
         <script src="/scripts/ws-client.js"></script>
+        <script src="/scripts/achievements.js"></script>
+        <script src="/scripts/leaderboard.js"></script>
         {% block scripts %}{% endblock %}
     </body>
 </html>

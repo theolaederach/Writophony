@@ -1,5 +1,5 @@
 // Function: Gestion du salon : départ d'un joueur, transfert de l'hôte et retour au salon après une partie
-// Author: NPone29, theolaederach, aurelien-nicollas-cpnv
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
 // Date: 18/12/2026
 // Version: 1.0
 
@@ -75,6 +75,8 @@ function resetToLobby(game, connectedNames) {
     game.rounds = {};
     game.all_sent_at = null;
 
+    delete game.teams;      // en Duo, de nouvelles équipes seront tirées au prochain lancement
+    delete game.meme_pool;
     delete game.reveal;
     delete game.votes;
     delete game.results;

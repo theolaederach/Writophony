@@ -1,5 +1,5 @@
-// Function: Génère une illustration pour chaque histoire à la fin de la partie avec Cloudflare Workers AI
-// Author: NPone29, theolaederach, aurelien-nicollas-cpnv
+// Function: Génère l'illustration d'une histoire, quand l'hôte la demande, avec Cloudflare Workers AI
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
 // Date: 16/12/2026
 // Version: 1.0
 //
@@ -53,34 +53,38 @@ async function generateImage(prompt) {
     return { data, type };
 }
 
-// Lance la génération d'une image par histoire, sans bloquer la partie.
-// game.images est rempli tout de suite ("pending"), puis chaque image passe à "ready" ou "error".
-// onUpdate est appelé à chaque image terminée (pour prévenir les joueurs).
-async function generateStoryImages(game, onUpdate) {
-    if (!isEnabled()) return;
+// Génère l'illustration d'une seule histoire, à la demande de l'hôte (bouton dans les résultats).
+// game.images[index] passe à "pending", puis à "ready" ou "error" ; onUpdate prévient les joueurs.
+// Retourne false si la demande est refusée (images désactivées, histoire vide, image déjà en cours ou prête).
+function generateStoryImage(game, index, onUpdate) {
+    if (!isEnabled()) return false;
 
-    const stories = buildStories(game);
-    const images = stories.map(() => ({ status: 'pending' }));
-    game.images = images;
+    const story = buildStories(game)[index];
+    const prompt = story ? buildPrompt(story) : null;
+    if (!prompt) return false;
 
-    await Promise.all(stories.map(async (story, index) => {
-        const prompt = buildPrompt(story);
-        try {
-            if (!prompt) throw new Error('Histoire vide.');
-            const { data, type } = await generateImage(prompt);
+    game.images ??= [];
+    const current = game.images[index]?.status;
+    if (current === 'pending' || current === 'ready') return false;
+
+    const images = game.images;
+    images[index] = { status: 'pending' };
+
+    generateImage(prompt)
+        .then(({ data, type }) => {
             images[index] = { status: 'ready', data, type };
-        } catch (error) {
+        })
+        .catch((error) => {
             console.error(`Image de l'histoire ${index + 1} (partie ${game.game_id}) :`, error.message);
             images[index] = { status: 'error' };
-        }
-        // L'hôte a pu relancer une partie entre-temps : ces images ne concernent plus personne
-        if (game.images !== images) return;
-        try {
-            await onUpdate();
-        } catch (error) {
-            console.error(error);
-        }
-    }));
+        })
+        .then(() => {
+            // L'hôte a pu relancer une partie entre-temps : cette image ne concerne plus personne
+            if (game.images === images) return onUpdate();
+        })
+        .catch((error) => console.error(error));
+
+    return true;
 }
 
-module.exports = { generateStoryImages, isEnabled };
+module.exports = { generateStoryImage, isEnabled };

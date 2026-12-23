@@ -1,5 +1,5 @@
 // Function: Prépare l'état d'une partie pour chaque joueur et l'envoie aux joueurs de la partie
-// Author: NPone29, theolaederach, aurelien-nicollas-cpnv
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
 // Date: 18/12/2026
 // Version: 1.1
 
@@ -7,31 +7,33 @@ const { getIO } = require('../../socket');
 const { get_money } = require('../../db/users.js');
 const config = require('./config');
 const { getPlayerLook } = require('../playerLook');
-
-// Dernière phrase écrite dans une histoire avant le tour en cours ("" si personne n'a écrit)
-function getLastSentence(game, storyId) {
-    for (let round = game.current_round - 1; round >= 1; round--) {
-        const entry = Object.values(game.rounds[round] ?? {}).find((e) => e.story === storyId);
-        if (entry) return entry.sentence;
-    }
-    return null;
-}
+const modes = require('./modes');
+const { getLastSentence } = modes;
 
 // Reconstruit chaque histoire du début à la fin, avec l'auteur de chaque phrase
+// (l'auteur est une place : un joueur, ou une équipe en Duo ; members liste ses joueurs)
 // Chaque phrase a un identifiant "tour:auteur" utilisé pour les likes
 function buildStories(game) {
-    const users = Object.values(game.users);
-
-    return users.map((owner) => ({
-        owner: owner.name,
+    return modes.seats(game).map((owner) => ({
+        owner: owner.key,
+        members: owner.members,
         lines: Object.keys(game.rounds)
             .map(Number)
             .sort((a, b) => a - b)
             .map((round) => {
                 const found = Object.entries(game.rounds[round]).find(([, e]) => e.story === owner.id);
-                return found
-                    ? { id: `${round}:${found[0]}`, author: found[0], sentence: found[1].sentence }
-                    : null;
+                if (!found) return null;
+                const [author, entry] = found;
+                return {
+                    id: `${round}:${author}`,
+                    author,
+                    members: modes.membersOf(game, author),
+                    // Joueur qui a envoyé la phrase (utile en Duo pour afficher son avatar)
+                    by: entry.by ?? author,
+                    sentence: entry.sentence,
+                    // Mode Mot imposé : le mot et s'il a été placé
+                    ...modes.lineTwist(game, entry),
+                };
             })
             .filter(Boolean),
     }));
@@ -79,8 +81,16 @@ function getLooks(game) {
 // État de la partie vu par un joueur (chaque joueur reçoit sa propre phrase précédente)
 function stateFor(game, playerName, looks = getLooks(game)) {
     const users = Object.values(game.users);
-    const entry = game.rounds[game.current_round]?.[playerName];
+    const seatKey = modes.seatOf(game, playerName);
+    const entry = game.rounds[game.current_round]?.[seatKey];
+    const playing = game.status === 'playing';
     const ended = game.status === 'ended';
+    const mode = modes.modeOf(game);
+    const seatList = modes.seats(game);
+    // Places dont la phrase du tour est déjà envoyée
+    const sentSeats = new Set(
+        Object.entries(game.rounds[game.current_round] ?? {}).filter(([, e]) => e.sentence).map(([key]) => key)
+    );
 
     return {
         gameId: game.game_id,
@@ -90,7 +100,23 @@ function stateFor(game, playerName, looks = getLooks(game)) {
         // Couleur, cadre et bannière de chaque joueur ; la bannière du salon est celle de l'hôte
         looks,
         round: game.current_round,
-        roundsCount: game.rounds_count,
+        // Dans le salon, le nombre de tours dépend encore du nombre de joueurs (et des équipes en Duo)
+        roundsCount: game.status === 'waiting' ? modes.seatCount(game) * (game.laps ?? 1) : game.rounds_count,
+        // Mode de jeu et réglages du mode
+        mode,
+        modeLabel: config.MODES[mode].label,
+        modeDescription: config.MODES[mode].description,
+        minPlayersMode: config.MODES[mode].minPlayers,
+        hiddenPercent: game.hidden_percent ?? config.DEFAULT_HIDDEN,
+        // Partie privée : rejointe seulement avec le code, le lien ou le QR code
+        private: Boolean(game.private),
+        wordBonus: config.WORD_BONUS,
+        // Places dans l'ordre des histoires (un joueur, ou une équipe en Duo)
+        seats: seatList.map((seat) => ({ name: seat.key, members: seat.members })),
+        teammates: playing || ended ? modes.membersOf(game, seatKey).filter((name) => name !== playerName) : [],
+        // Mode « Mot imposé » : le mot à placer ; mode « Meme » : le meme du joueur pour ce tour
+        word: playing ? entry?.word ?? null : null,
+        meme: playing && entry ? entry.meme ?? null : null,
         timeRemaining: Math.max(0, game.time_remaining),
         timePerRound: game.time_per_round,
         maxLength: game.max_length ?? config.DEFAULT_LENGTH,
@@ -98,19 +124,26 @@ function stateFor(game, playerName, looks = getLooks(game)) {
         minPlayers: config.MIN_PLAYERS,
         maxPlayers: game.max_players ?? config.MAX_PLAYERS,
         lowTime: config.LOW_TIME_WARNING,
-        previous: game.status === 'playing' && entry ? getLastSentence(game, entry.story) : null,
+        // Mode « Mots cachés » : la phrase précédente arrive déjà masquée (les mots cachés ne quittent pas le serveur)
+        previous: playing && entry ? entry.shown ?? getLastSentence(game, entry.story) : null,
         submitted: Boolean(entry?.sentence),
         // Joueurs qui ont déjà envoyé leur phrase pour ce tour (sans dévoiler la phrase)
-        sentBy: game.status === 'playing'
-            ? Object.entries(game.rounds[game.current_round] ?? {}).filter(([, e]) => e.sentence).map(([name]) => name)
+        sentBy: playing
+            ? seatList.filter((seat) => sentSeats.has(seat.key)).flatMap((seat) => seat.members)
             : null,
         // Phrase déjà envoyée : permet de la reprendre pour la modifier
-        mySentence: game.status === 'playing' ? entry?.sentence || null : null,
+        mySentence: playing ? entry?.sentence || null : null,
+        // Mode Duo : brouillon commun de l'équipe
+        myDraft: playing ? entry?.draft || null : null,
+        storiesCount: seatList.length,
         stories: ended ? withVotes(game, revealedStories(game), playerName) : null,
         // Avancement du défilement des histoires, contrôlé par l'hôte
         reveal: ended ? game.reveal : null,
         // Statut des images générées pour chaque histoire (les images sont servies par /games/:id/images/:n)
-        images: ended && game.images ? game.images.map((image) => image.status) : null,
+        // null = pas encore demandée par l'hôte ; "pending", "ready" ou "error" sinon
+        images: ended ? Array.from({ length: modes.seats(game).length }, (_, i) => game.images?.[i]?.status ?? null) : null,
+        // L'hôte peut demander une illustration (clés Cloudflare présentes dans .env)
+        imagesEnabled: ended && require('./storyImage').isEnabled(),
         // Palmarès et pièces gagnées, une fois toutes les histoires lues
         results: ended ? game.results ?? null : null,
         myMoney: ended && game.results ? get_money(game.users[playerName]?.userId) : null,

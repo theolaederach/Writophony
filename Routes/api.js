@@ -1,5 +1,5 @@
 // Function: Fichier de routes pour l'api
-// Author: aurelien-nicollas-cpnv, theolaederach
+// Author: aurelien-nicollas-cpnv, theolaederach, Nathan-Morael, leonardyw
 // Date: 16/12/2026
 // Version: 1.1
 

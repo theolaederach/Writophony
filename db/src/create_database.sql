@@ -8,6 +8,9 @@ DROP TABLE IF EXISTS auth_sessions;
 DROP TABLE IF EXISTS quests;
 DROP TABLE IF EXISTS players;
 DROP TABLE IF EXISTS cosmetics;
+DROP TABLE IF EXISTS words;
+DROP TABLE IF EXISTS memes;
+-- Les tables words et memes sont créées et remplies par game_modes.sql
 
 -- Registered players
 CREATE TABLE players (

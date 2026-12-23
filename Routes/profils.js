@@ -1,5 +1,5 @@
 // Function: Fichier de routes pour les profils d'utilisateurs
-// Author: NPone29
+// Author: NPone29, Nathan-Morael, leonardyw
 // Date: 18/11/2026
 // Version: 1.0
 

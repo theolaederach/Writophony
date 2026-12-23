@@ -1,5 +1,5 @@
 // Function: Gère une seconde de jeu pour une partie (chrono, fin de tour, suppression des parties terminées)
-// Author: NPone29, theolaederach, aurelien-nicollas-cpnv
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
 // Date: 18/12/2026
 // Version: 1.0
 

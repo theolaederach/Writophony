@@ -1,5 +1,5 @@
 // Function: Fichier de gestion de l'api (événements WebSocket du jeu)
-// Author: aurelien-nicollas-cpnv, theolaederach
+// Author: aurelien-nicollas-cpnv, theolaederach, Nathan-Morael, leonardyw
 // Date: 18/12/2026
 // Version: 1.2
 
@@ -17,7 +17,9 @@ const {
 } = require('../Functions/Game/__export__');
 const { emitState, buildStories, revealedStories } = require('../Functions/Game/broadcast');
 const { resetToLobby } = require('../Functions/Game/lobby');
+const { generateStoryImage, isEnabled: isImageEnabled } = require('../Functions/Game/storyImage');
 const config = require('../Functions/Game/config');
+const modes = require('../Functions/Game/modes');
 
 // Temps laissé à un joueur déconnecté pour revenir (rechargement, changement de page) avant de quitter le salon
 const LEAVE_GRACE_MS = 5 * 1000;
@@ -42,6 +44,8 @@ io.on('connection', (socket) => {
     const maxLength = Number(options?.max_length);
     const laps = Number(options?.laps);
     const maxPlayers = Number(options?.max_players);
+    const mode = options?.mode;
+    const hiddenPercent = Number(options?.hidden_percent);
 
     let data = await getData();
 
@@ -57,6 +61,9 @@ io.on('connection', (socket) => {
     await saveGame(data);
 
     const game = data[data.length - 1];
+    if (config.MODES[mode]) game.mode = mode;
+    if (config.HIDDEN_OPTIONS.includes(hiddenPercent)) game.hidden_percent = hiddenPercent;
+    game.private = options?.private === true;
 
     socket.join(game.game_id);
     socket.data.gameId = game.game_id;
@@ -105,8 +112,9 @@ io.on('connection', (socket) => {
       return reply(callback, { ok: false, error: 'La partie a déjà commencé.' });
     }
 
-    if (Object.keys(game.users).length < config.MIN_PLAYERS) {
-      return reply(callback, { ok: false, error: `Il faut au moins ${config.MIN_PLAYERS} joueurs.` });
+    const minPlayers = config.MODES[modes.modeOf(game)].minPlayers;
+    if (Object.keys(game.users).length < minPlayers) {
+      return reply(callback, { ok: false, error: `Il faut au moins ${minPlayers} joueurs pour ce mode.` });
     }
 
     data = await startGame(data, gameId);
@@ -116,7 +124,7 @@ io.on('connection', (socket) => {
   });
 
   // Modifier les paramètres du salon (réservé à l'hôte, avant le lancement)
-  socket.on('update_settings', async ({ gameId, time_per_round, max_length, laps, max_players } = {}, callback) => {
+  socket.on('update_settings', async ({ gameId, time_per_round, max_length, laps, max_players, mode, hidden_percent, private: isPrivate } = {}, callback) => {
     const data = await getData();
     const game = data.find((g) => g.game_id === gameId);
     // Un réglage absent garde sa valeur actuelle
@@ -125,6 +133,8 @@ io.on('connection', (socket) => {
     const length = max_length === undefined ? game?.max_length ?? config.DEFAULT_LENGTH : Number(max_length);
     const lapsCount = laps === undefined ? game?.laps ?? config.DEFAULT_LAPS : Number(laps);
     const size = max_players === undefined ? game?.max_players ?? config.DEFAULT_SIZE : Number(max_players);
+    const gameMode = mode === undefined ? game?.mode ?? config.DEFAULT_MODE : mode;
+    const hidden = hidden_percent === undefined ? game?.hidden_percent ?? config.DEFAULT_HIDDEN : Number(hidden_percent);
 
     if (!game || game.status !== 'waiting') {
       return reply(callback, { ok: false, error: 'La partie a déjà commencé.' });
@@ -150,10 +160,22 @@ io.on('connection', (socket) => {
       return reply(callback, { ok: false, error: 'Taille du salon invalide.' });
     }
 
+    if (!Object.hasOwn(config.MODES, gameMode)) {
+      return reply(callback, { ok: false, error: 'Mode de jeu invalide.' });
+    }
+
+    if (!config.HIDDEN_OPTIONS.includes(hidden)) {
+      return reply(callback, { ok: false, error: 'Pourcentage de mots cachés invalide.' });
+    }
+
     if (size < Object.keys(game.users).length) {
       return reply(callback, { ok: false, error: 'Il y a déjà plus de joueurs dans le salon.' });
     }
 
+    // Partie privée : absente de la liste de l'accueil, on la rejoint seulement avec le code, le lien ou le QR code
+    if (isPrivate !== undefined) game.private = isPrivate === true;
+    game.mode = gameMode;
+    game.hidden_percent = hidden;
     game.max_length = length;
     game.laps = lapsCount;
     game.max_players = size;
@@ -166,11 +188,13 @@ io.on('connection', (socket) => {
   });
 
   // Recevoir la phrase du joueur pour le tour en cours (un nouvel envoi remplace le précédent)
-  socket.on('sentence', async ({ gameId, round, sentence } = {}, callback) => {
+  // auto : phrase envoyée toute seule à la fin du chrono (acceptée même sans le mot imposé)
+  socket.on('sentence', async ({ gameId, round, sentence, auto } = {}, callback) => {
 
     const data = await getData();
     const game = data.find((g) => g.game_id === gameId);
-    const entry = game?.rounds[game.current_round]?.[player.name];
+    // La place du joueur : lui-même, ou son équipe en Duo
+    const entry = game?.rounds[game.current_round]?.[game && modes.seatOf(game, player.name)];
 
     // "round" évite qu'une phrase arrivée en retard soit enregistrée dans le tour suivant
     if (!game || game.status !== 'playing' || !entry || round !== game.current_round) {
@@ -182,7 +206,16 @@ io.on('connection', (socket) => {
     }
 
     // Au-delà de la limite de caractères, la phrase est coupée
-    entry.sentence = sentence.trim().slice(0, game.max_length ?? config.DEFAULT_LENGTH);
+    const text = sentence.trim().slice(0, game.max_length ?? config.DEFAULT_LENGTH);
+
+    // Mode « Mot imposé » : le mot doit apparaître dans la phrase
+    if (entry.word && !auto && !modes.containsWord(text, entry.word)) {
+      return reply(callback, { ok: false, error: `Ta phrase doit contenir le mot « ${entry.word} ».` });
+    }
+
+    entry.sentence = text;
+    entry.by = player.name;
+    delete entry.draft;
     await saveGame(data);
     // Tout le monde est prévenu : la liste des joueurs qui ont envoyé leur phrase change
     await emitState(game);
@@ -194,7 +227,7 @@ io.on('connection', (socket) => {
 
     const data = await getData();
     const game = data.find((g) => g.game_id === gameId);
-    const entry = game?.rounds[game.current_round]?.[player.name];
+    const entry = game?.rounds[game.current_round]?.[game && modes.seatOf(game, player.name)];
 
     if (!game || game.status !== 'playing' || !entry || round !== game.current_round) {
       return reply(callback, { ok: false, error: 'Le tour est terminé.' });
@@ -202,10 +235,30 @@ io.on('connection', (socket) => {
 
     const previous = entry.sentence;
     entry.sentence = '';
+    // En Duo, la phrase redevient le brouillon commun de l'équipe
+    if (previous) entry.draft = previous;
     await saveGame(data);
     // Tout le monde est prévenu : la liste des joueurs qui ont envoyé leur phrase change
     await emitState(game);
     reply(callback, { ok: true, sentence: previous });
+  });
+
+  // Mode Duo : brouillon commun, envoyé aux équipiers pendant qu'on écrit
+  socket.on('draft', async ({ gameId, round, text } = {}) => {
+    const data = await getData();
+    const game = data.find((g) => g.game_id === gameId);
+    if (!game || game.status !== 'playing' || round !== game.current_round || !modes.isDuo(game)) return;
+    if (typeof text !== 'string') return;
+
+    const seatKey = modes.seatOf(game, player.name);
+    const entry = game.rounds[game.current_round]?.[seatKey];
+    if (!entry || entry.sentence) return;
+
+    entry.draft = text.slice(0, game.max_length ?? config.DEFAULT_LENGTH);
+    const teammates = new Set(modes.membersOf(game, seatKey).filter((name) => name !== player.name));
+    for (const other of await io.in(gameId).fetchSockets()) {
+      if (teammates.has(other.data.user.name)) other.emit('draft', { round, text: entry.draft, by: player.name });
+    }
   });
 
   // Liker (1) ou disliker (-1) une phrase déjà dévoilée ; voter deux fois la même chose annule le vote
@@ -231,7 +284,7 @@ io.on('connection', (socket) => {
       return reply(callback, { ok: false, error: 'Phrase introuvable.' });
     }
 
-    if (line.author === player.name) {
+    if (line.members.includes(player.name)) {
       return reply(callback, { ok: false, error: 'Tu ne peux pas voter pour ta propre phrase.' });
     }
 
@@ -305,6 +358,41 @@ io.on('connection', (socket) => {
         console.error(error);
       }
     }, LEAVE_GRACE_MS);
+  });
+
+  // Générer l'illustration d'une histoire (réservé à l'hôte, une fois l'histoire dévoilée)
+  socket.on('generate_image', async ({ gameId, story } = {}, callback) => {
+    const data = await getData();
+    const game = data.find((g) => g.game_id === gameId);
+
+    if (!game || game.status !== 'ended' || !game.reveal) {
+      return reply(callback, { ok: false, error: "Les histoires ne sont pas encore prêtes." });
+    }
+
+    if (game.host !== player.name) {
+      return reply(callback, { ok: false, error: "Seul l'hôte peut générer une illustration." });
+    }
+
+    if (!isImageEnabled()) {
+      return reply(callback, { ok: false, error: "La génération d'images n'est pas configurée sur ce serveur." });
+    }
+
+    // Seulement une histoire déjà entièrement dévoilée (pas de spoiler)
+    const storyIndex = Number(story);
+    const revealed = revealedStories(game)[storyIndex];
+    const full = buildStories(game)[storyIndex];
+    if (!Number.isInteger(storyIndex) || !revealed || revealed.lines.length < full.lines.length) {
+      return reply(callback, { ok: false, error: "Cette histoire n'est pas encore entièrement dévoilée." });
+    }
+
+    if (!generateStoryImage(game, storyIndex, () => emitState(game))) {
+      return reply(callback, { ok: false, error: "Impossible de générer une image pour cette histoire." });
+    }
+
+    game.ended_at = Date.now();
+    await saveGame(data);
+    await emitState(game);
+    reply(callback, { ok: true });
   });
 
   // Afficher la phrase suivante des histoires (réservé à l'hôte)

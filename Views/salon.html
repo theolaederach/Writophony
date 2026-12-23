@@ -21,7 +21,21 @@
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
           <span id="copy-label">Copier le lien</span>
         </button>
+        <button class="btn btn--small" id="show-qr" type="button" aria-expanded="false" aria-controls="room-qr">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>
+          <span>QR code</span>
+        </button>
         <button class="btn btn--small btn--ghost-red" id="leave" type="button">Quitter le salon</button>
+      </div>
+
+      <!-- Comme sur Kahoot : les amis scannent le QR code ou tapent le code sur l'accueil -->
+      <div class="room-qr" id="room-qr" hidden>
+        <img id="room-qr-img" alt="QR code pour rejoindre la partie {{ gameId }}" width="180" height="180" />
+        <div class="room-qr-text">
+          <strong>Scanne pour rejoindre</strong>
+          <span>ou tape le code <b>{{ gameId }}</b> dans « Rejoindre avec un code » sur l'accueil.</span>
+          <small id="room-qr-private" hidden>🔒 Partie privée : elle n'apparaît pas dans la liste des parties.</small>
+        </div>
       </div>
     </section>
 
@@ -38,6 +52,29 @@
         <header class="room-panel-head">
           <h2 id="room-settings-title">Paramètres</h2>
         </header>
+
+        <label class="room-toggle" for="private-toggle">
+          <input type="checkbox" id="private-toggle" disabled />
+          <span class="room-toggle-text">
+            <strong>🔒 Partie privée</strong>
+            <small>Invisible dans la liste : on la rejoint seulement avec le code ou le QR code.</small>
+          </span>
+        </label>
+
+        <label class="room-field" for="mode-select">
+          <span>Mode de jeu</span>
+          <select id="mode-select" disabled>
+            {% for key, m in modes %}<option value="{{ key }}">{{ m.label }}</option>{% endfor %}
+          </select>
+          <small class="room-mode-desc" id="mode-desc"></small>
+        </label>
+
+        <label class="room-field" for="hidden-select" id="hidden-field" hidden>
+          <span>Mots cachés dans la phrase reçue</span>
+          <select id="hidden-select" disabled>
+            {% for h in hiddenOptions %}<option value="{{ h }}">{{ h }} % des mots</option>{% endfor %}
+          </select>
+        </label>
 
         <label class="room-field" for="time-select">
           <span>Temps par tour</span>
@@ -68,7 +105,8 @@
         </label>
 
         <ul class="room-rules">
-          <li><strong id="rule-rounds">1</strong> tours au total (<span id="rule-laps">1</span> par joueur)</li>
+          <li><strong id="rule-rounds">1</strong> tours au total (<span id="rule-laps">1</span> par <span id="rule-seat">joueur</span>)</li>
+          <li id="rule-mode" hidden></li>
           <li><strong id="rule-length">{{ maxLength }}</strong> caractères max par phrase</li>
           <li><strong>+1</strong> pièce par like reçu sur tes phrases</li>
           <li>Bonus pour la phrase et l'histoire les plus likées</li>
@@ -88,7 +126,7 @@
     <div class="game-bar">
       <div class="game-meta">
         <span class="pill pill--accent" id="round-label">Tour 1 / 1</span>
-        <span class="game-mode">Mode Classique</span>
+        <span class="game-mode" id="game-mode">Mode Classique</span>
       </div>
       <div class="timer" id="timer">
         <strong id="timer-text">0:00</strong>
@@ -109,6 +147,9 @@
       <p class="sent-all" id="sent-all" role="status" hidden>Tout le monde a envoyé sa phrase ! Tour suivant dans un instant…</p>
     </section>
 
+    <!-- Mode Duo : l'équipe du joueur -->
+    <p class="twist twist--team" id="team-block" hidden></p>
+
     <section class="history" id="previous-block" aria-labelledby="history-label">
       <h2 class="history-label" id="history-label">Dernière phrase écrite</h2>
       <div class="history-item">
@@ -119,8 +160,19 @@
       </div>
     </section>
 
+    <!-- Mode Meme : le meme du joueur pour ce tour -->
+    <figure class="twist twist--meme" id="meme-block" hidden>
+      <span class="twist-label">🎭 Ton meme pour ce tour</span>
+      <img class="meme-img" id="meme-img" alt="" referrerpolicy="no-referrer">
+      <figcaption class="twist-text" id="meme-text"></figcaption>
+    </figure>
+
     <section class="turn" aria-labelledby="turn-title">
       <h1 class="turn-title" id="turn-title">C'est ton tour !</h1>
+      <!-- Mode Mot imposé : le mot à placer dans la phrase -->
+      <p class="twist twist--word" id="word-block" hidden>
+        Ton mot : <strong id="word-text"></strong> <span class="twist-check" id="word-check"></span>
+      </p>
       <p class="turn-hint" id="turn-hint">Continue l'histoire en une seule phrase.</p>
 
       <div class="turn-form">

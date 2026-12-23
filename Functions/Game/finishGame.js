@@ -1,11 +1,13 @@
 // Function: Calcule le palmarès de fin de partie (likes) et verse les pièces gagnées aux joueurs
-// Author: NPone29, theolaederach, aurelien-nicollas-cpnv
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
 // Date: 16/12/2026
 // Version: 1.0
 
 const { buildStories, countVotes } = require('./broadcast');
 const { add_money } = require('../../db/users.js');
 const config = require('./config');
+const { modeOf } = require('./modes');
+const { recordResults } = require('../Achievements/progress');
 
 // Garde tous les éléments ex æquo ayant le plus de likes (aucun si personne n'a de like)
 function bestOf(items) {
@@ -21,6 +23,15 @@ module.exports = (game) => {
     const earnings = {};
     for (const name of Object.keys(game.users)) earnings[name] = { name, likes: 0, coins: 0 };
 
+    // Une phrase rapporte à tous les joueurs de sa place (les deux équipiers en Duo)
+    const credit = (members, likes, coins) => {
+        for (const member of members) {
+            if (!earnings[member]) continue;
+            earnings[member].likes += likes;
+            earnings[member].coins += coins;
+        }
+    };
+
     const lines = [];
     const storyScores = stories.map((story, storyIndex) => {
         let likes = 0;
@@ -30,19 +41,17 @@ module.exports = (game) => {
             lines.push({ ...line, ...votes, owner: story.owner, storyIndex });
 
             // +1 pièce par like reçu
-            if (earnings[line.author]) {
-                earnings[line.author].likes += votes.likes;
-                earnings[line.author].coins += votes.likes * config.COINS_PER_LIKE;
-            }
+            credit(line.members, votes.likes, votes.likes * config.COINS_PER_LIKE);
+
+            // Mode « Mot imposé » : bonus pour chaque phrase qui contient le mot
+            if (line.wordUsed) credit(line.members, 0, config.WORD_BONUS);
         }
-        return { owner: story.owner, storyIndex, likes, authors: [...new Set(story.lines.map((l) => l.author))] };
+        return { owner: story.owner, storyIndex, likes, authors: [...new Set(story.lines.flatMap((l) => l.members))] };
     });
 
     // Bonus pour la (ou les) phrase(s) la plus likée
     const bestMessages = bestOf(lines);
-    for (const line of bestMessages) {
-        if (earnings[line.author]) earnings[line.author].coins += config.BEST_MESSAGE_BONUS;
-    }
+    for (const line of bestMessages) credit(line.members, 0, config.BEST_MESSAGE_BONUS);
 
     // Bonus pour chaque auteur de la (ou des) histoire(s) la plus likée
     const bestStories = bestOf(storyScores);
@@ -58,14 +67,23 @@ module.exports = (game) => {
         if (userId) add_money(userId, entry.coins);
     }
 
+    // Succès : likes reçus, pièces gagnées, votes donnés, meilleures phrases et histoires
+    recordResults(
+        game,
+        Object.values(earnings),
+        bestMessages.map((line) => line.members ?? [line.author]),
+        bestStories.map((story) => story.authors),
+    );
+
     game.results = {
-        bestMessages: bestMessages.map(({ author, sentence, likes, owner }) => ({ author, sentence, likes, owner })),
+        bestMessages: bestMessages.map(({ author, by, sentence, likes, owner }) => ({ author, by, sentence, likes, owner })),
         bestStories: bestStories.map(({ owner, storyIndex, likes }) => ({ owner, storyIndex, likes })),
         earnings: Object.values(earnings).sort((a, b) => b.coins - a.coins || b.likes - a.likes),
         bonuses: {
             perLike: config.COINS_PER_LIKE,
             bestMessage: config.BEST_MESSAGE_BONUS,
             bestStory: config.BEST_STORY_BONUS,
+            word: modeOf(game) === 'word' ? config.WORD_BONUS : null,
         },
     };
     return game.results;

@@ -1,5 +1,5 @@
 // Function: Récupère l'état de la boutique et de l'inventaire d'un joueur (pièces, boutique, inventaire, équipement)
-// Author: NPone29, theolaederach, aurelien-nicollas-cpnv
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
 // Date: 18/12/2026
 // Version: 1.0
 

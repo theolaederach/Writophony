@@ -1,5 +1,5 @@
 // Function: Serveur IO séparé de l'application
-// Author: NPone29
+// Author: NPone29, Nathan-Morael, leonardyw
 // Date: 11/12/2026
 // Version: 1.0
 

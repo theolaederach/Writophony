@@ -1,5 +1,5 @@
 // Function: Ajoute un utilisateur à la partie correspondante et retourne les données mises à jour
-// Author: NPone29, theolaederach, aurelien-nicollas-cpnv
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
 // Date: 18/12/2026
 // Version: 1.3
 

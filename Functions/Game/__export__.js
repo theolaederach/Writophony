@@ -1,5 +1,5 @@
 // Function: Regroupe et exporte toutes les fonctions liées aux parties de jeu
-// Author: NPone29
+// Author: NPone29, Nathan-Morael, leonardyw
 // Date: 18/12/2026
 // Version: 1.2
 

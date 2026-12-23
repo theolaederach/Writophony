@@ -1,5 +1,5 @@
 // Function: Apparence d'un joueur (couleur de l'avatar, cadre et bannière équipés), utilisée partout où son avatar apparaît
-// Author: NPone29, theolaederach, aurelien-nicollas-cpnv
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
 // Date: 16/12/2026
 // Version: 1.0
 

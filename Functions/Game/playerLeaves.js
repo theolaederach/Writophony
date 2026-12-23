@@ -1,5 +1,5 @@
 // Function: Un joueur quitte la partie (bouton, retour à l'accueil ou déconnexion) : départ du salon ou transfert de l'hôte
-// Author: NPone29, theolaederach, aurelien-nicollas-cpnv
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
 // Date: 18/12/2026
 // Version: 1.0
 

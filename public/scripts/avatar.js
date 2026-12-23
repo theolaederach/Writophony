@@ -1,5 +1,5 @@
 // Function: Avatar d'un joueur, le même partout : rond de couleur avec la première lettre du pseudo et le cadre équipé
-// Author: NPone29, theolaederach, aurelien-nicollas-cpnv
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
 // Date: 16/12/2026
 // Version: 1.0
 

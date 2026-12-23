@@ -1,5 +1,5 @@
 // Function: Gère la page de connexion et d'inscription (bascule entre les deux, vérification et envoi du formulaire)
-// Author: theolaederach, NPone29
+// Author: theolaederach, NPone29, Nathan-Morael, leonardyw
 // Date: 18/12/2026
 // Version: 1.1
 
@@ -15,7 +15,10 @@
   const password = document.getElementById('password');
   const usernameHint = document.getElementById('username-hint');
   const passwordHint = document.getElementById('password-hint');
-  let mode = new URLSearchParams(window.location.search).get('mode') === 'signup' ? 'signup' : 'login';
+  const params = new URLSearchParams(window.location.search);
+  let mode = params.get('mode') === 'signup' ? 'signup' : 'login';
+  // Page demandée avant la connexion (ex. lien d'une partie) : le serveur vérifie qu'elle est sur ce site
+  const next = params.get('next');
 
   function setMode(nextMode) {
     mode = nextMode;
@@ -77,7 +80,7 @@
       const response = await fetch(mode === 'signup' ? '/auth/signup' : '/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: name, password: secret })
+        body: JSON.stringify({ username: name, password: secret, next: next })
       });
       const result = await response.json();
       if (!response.ok) {

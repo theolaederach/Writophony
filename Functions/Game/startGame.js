@@ -1,7 +1,11 @@
 // Function: Démarre une partie et prépare le premier tour pour chaque joueur
-// Author: NPone29, theolaederach, aurelien-nicollas-cpnv
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
 // Date: 18/12/2026
 // Version: 1.2
+
+const config = require('./config');
+const { modeOf, isDuo, seats, formTeams, prepareRound } = require('./modes');
+const { pickMemes } = require('./memeImages');
 
 module.exports = async (data, gameId) => {
 
@@ -16,24 +20,44 @@ module.exports = async (data, gameId) => {
         return data;
     }
 
-    if (Object.keys(game.users).length < 3) {
+    if (Object.keys(game.users).length < config.MODES[modeOf(game)].minPlayers) {
         console.error('Not enough players to start the game.');
         return data;
     }
 
+    // Mode Meme : un meme différent par joueur et par tour, tous tirés d'un coup au lancement
+    // (avant tout le reste, car l'appel à l'API prend du temps : un joueur peut arriver ou l'hôte relancer entre-temps)
+    let memes = null;
+    if (modeOf(game) === 'meme') {
+        const players = Object.keys(game.users).length;
+        memes = await pickMemes(Math.min(100, players * players * (game.laps ?? 1)));
+        if (game.status !== 'waiting') return data;
+    }
+
+    // Mode Duo : les équipes sont tirées au sort au lancement
+    if (isDuo(game)) formTeams(game);
+    else delete game.teams;
+
     game.status = "playing"
-    game.rounds_count = Object.keys(game.users).length * (game.laps ?? 1);
+    // Temps de jeu (classement) : compté du lancement jusqu'à la fin de l'écriture
+    game.started_at = Date.now();
+    game.rounds_count = seats(game).length * (game.laps ?? 1);
+    game.meme_pool = memes;
 
     if (!game.rounds[game.current_round]) {
         game.rounds[game.current_round] = {};
     }
 
-    for (const user of Object.values(game.users)) {
-        game.rounds[game.current_round][user.name] = {
+    // Chaque place (joueur, ou équipe en Duo) commence sa propre histoire
+    for (const seat of seats(game)) {
+        game.rounds[game.current_round][seat.key] = {
             sentence: "",
-            story: user.id
+            story: seat.id
         };
     }
+
+    // Mot à placer, meme… selon le mode
+    prepareRound(game);
 
     return data;
 }

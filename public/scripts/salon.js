@@ -1,5 +1,5 @@
 // Function: Gère une partie côté joueur : salon d'attente, tours d'écriture, histoires, likes et palmarès
-// Author: NPone29, theolaederach, aurelien-nicollas-cpnv
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
 // Date: 18/12/2026
 // Version: 1.2
 
@@ -23,6 +23,12 @@ const timeSelect = document.getElementById("time-select");
 const lapsSelect = document.getElementById("laps-select");
 const sizeSelect = document.getElementById("size-select");
 const lengthSelect = document.getElementById("length-select");
+const modeSelect = document.getElementById("mode-select");
+const modeDesc = document.getElementById("mode-desc");
+const hiddenField = document.getElementById("hidden-field");
+const hiddenSelect = document.getElementById("hidden-select");
+const ruleSeat = document.getElementById("rule-seat");
+const ruleMode = document.getElementById("rule-mode");
 const ruleLaps = document.getElementById("rule-laps");
 const ruleLength = document.getElementById("rule-length");
 const roomBanner = document.getElementById("room-banner");
@@ -33,6 +39,11 @@ const roomProgress = document.getElementById("room-progress-bar");
 const roomNeed = document.getElementById("room-need");
 const copyBtn = document.getElementById("copy-link");
 const copyLabel = document.getElementById("copy-label");
+const privateToggle = document.getElementById("private-toggle");
+const qrBtn = document.getElementById("show-qr");
+const qrPanel = document.getElementById("room-qr");
+const qrImg = document.getElementById("room-qr-img");
+const qrPrivate = document.getElementById("room-qr-private");
 
 // Tour
 const roundLabel = document.getElementById("round-label");
@@ -52,6 +63,14 @@ const counterMax = document.getElementById("counter-max");
 const sentCount = document.getElementById("sent-count");
 const sentList = document.getElementById("sent-list");
 const sentAll = document.getElementById("sent-all");
+const gameMode = document.getElementById("game-mode");
+const teamBlock = document.getElementById("team-block");
+const memeBlock = document.getElementById("meme-block");
+const memeText = document.getElementById("meme-text");
+const memeImg = document.getElementById("meme-img");
+const wordBlock = document.getElementById("word-block");
+const wordText = document.getElementById("word-text");
+const wordCheck = document.getElementById("word-check");
 
 const sendBtn = document.getElementById("send");
 const editBtn = document.getElementById("edit");
@@ -86,6 +105,22 @@ function plural(n, word) {
   return `${n} ${word}${n > 1 ? "s" : ""}`;
 }
 
+// Mode « Mot imposé » : même règle que le serveur (accents et majuscules ignorés, « chats » compte pour « chat »)
+function normalizeWord(text) {
+  return String(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[-’']/g, " ");
+}
+
+function containsWord(text, word) {
+  if (!word || !text) return false;
+  const escaped = normalizeWord(word).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^a-z0-9])${escaped}`).test(normalizeWord(text));
+}
+
+// En Duo, une place est une équipe : est-ce que j'en fais partie ?
+function isMine(line) {
+  return (line.members ?? [line.author]).includes(me);
+}
+
 function showView(status) {
   for (const [name, view] of Object.entries(views)) view.hidden = name !== status;
 }
@@ -110,12 +145,39 @@ function goHome(reason) {
 function renderLobby() {
   const isHost = me === state.host;
   const count = state.players.length;
-  const missing = Math.max(0, state.minPlayers - count);
+  const missing = Math.max(0, state.minPlayersMode - count);
+  const duo = state.mode === "duo";
 
   playerCount.textContent = `${count} / ${state.maxPlayers}`;
-  ruleRounds.textContent = String(count * state.laps);
+  ruleRounds.textContent = String(state.roundsCount);
   ruleLaps.textContent = String(state.laps);
+  ruleSeat.textContent = duo ? "équipe" : "joueur";
+
+  // Mode de jeu
+  modeSelect.value = state.mode;
+  modeSelect.disabled = !isHost;
+  modeDesc.textContent = state.modeDescription;
+  hiddenField.hidden = state.mode !== "hidden";
+  hiddenSelect.value = String(state.hiddenPercent);
+  hiddenSelect.disabled = !isHost;
+  const modeRules = {
+    word: `<strong>+${state.wordBonus}</strong> pièces par phrase qui contient ton mot`,
+    hidden: `<strong>${state.hiddenPercent} %</strong> des mots de la phrase reçue sont cachés`,
+    meme: "Un <strong>meme</strong> différent pour chaque joueur, à chaque tour",
+    duo: "Équipes de <strong>2</strong> tirées au sort au lancement",
+  };
+  ruleMode.hidden = !modeRules[state.mode];
+  ruleMode.innerHTML = modeRules[state.mode] ?? ""; // texte fixe, aucune donnée de joueur
   ruleLength.textContent = String(state.maxLength);
+
+  // Partie privée (seul l'hôte peut changer) ; l'hôte d'une partie privée voit le QR code d'office
+  privateToggle.checked = state.private;
+  privateToggle.disabled = !isHost;
+  qrPrivate.hidden = !state.private;
+  if (state.private && isHost && !qrShownOnce) {
+    qrShownOnce = true;
+    toggleQr(true);
+  }
 
   // Les places libres restent visibles pour montrer combien de joueurs peuvent encore venir
   const slots = [];
@@ -158,7 +220,7 @@ function renderLobby() {
   roomBanner.style.backgroundImage = hostBanner ? `url("/assets/cosmetics/${hostBanner}")` : "";
 
 
-  roomProgress.style.width = `${Math.min(100, (count / state.minPlayers) * 100)}%`;
+  roomProgress.style.width = `${Math.min(100, (count / state.minPlayersMode) * 100)}%`;
   roomProgress.classList.toggle("is-ready", missing === 0);
   roomNeed.textContent = missing > 0
     ? `Encore ${plural(missing, "joueur")} pour pouvoir lancer.`
@@ -216,8 +278,61 @@ function renderSent() {
   sentAll.hidden = sent.size < state.players.length;
 }
 
+// Ce que le mode ajoute au tour : équipe, meme, mot imposé
+function renderTwists() {
+  gameMode.textContent = `Mode ${state.modeLabel}`;
+
+  teamBlock.hidden = state.teammates.length === 0;
+  teamBlock.textContent = `👥 Tu écris avec ${state.teammates.join(" et ")} : vous voyez la même phrase en direct, l'un de vous l'envoie.`;
+
+  memeBlock.hidden = !state.meme;
+  memeText.textContent = state.meme?.name ?? "";
+  setMemeImage(memeImg, state.meme);
+
+  wordBlock.hidden = !state.word;
+  wordText.textContent = state.word ?? "";
+  renderWordCheck();
+}
+
+// Image du meme (rien si l'API était indisponible : seul le texte de secours s'affiche)
+function setMemeImage(img, meme) {
+  img.hidden = !meme?.url;
+  if (meme?.url && img.getAttribute("src") !== meme.url) {
+    img.src = meme.url;
+    img.alt = `Meme : ${meme.name}`;
+  }
+}
+
+function createMeme(meme) {
+  const figure = el("figure", "story-meme");
+  const img = el("img", "meme-img");
+  img.referrerPolicy = "no-referrer";
+  setMemeImage(img, meme);
+  figure.append(img, el("figcaption", "", `🎭 ${meme.name}`));
+  return figure;
+}
+
+// Mode Meme : le meme reçu par l'auteur, affiché comme un message juste avant sa phrase
+function createMemeLine(line, isNew) {
+  const item = el("div", "album-line album-line--meme");
+  if (isMine(line)) item.classList.add("is-me");
+  if (isNew) item.classList.add("is-new");
+  const body = el("div", "album-line-body");
+  body.append(el("div", "history-author", `Meme reçu par ${line.author}`), createMeme(line.meme));
+  item.append(createAvatar(line.by ?? line.author), body);
+  return item;
+}
+
+function renderWordCheck() {
+  if (!state.word) return;
+  const ok = containsWord(sentence.value, state.word);
+  wordCheck.textContent = ok ? "✓ placé" : "pas encore dans ta phrase";
+  wordBlock.classList.toggle("is-ok", ok);
+}
+
 function renderRound(newRound) {
   roundLabel.textContent = `Tour ${state.round} / ${state.roundsCount}`;
+  renderTwists();
 
   // Premier tour : chacun commence sa propre histoire
   const isFirst = state.round === 1;
@@ -227,13 +342,14 @@ function renderRound(newRound) {
     ? "Écris la première phrase d'une nouvelle histoire."
     : "Continue l'histoire en une seule phrase.";
 
-  if (newRound) sentence.value = "";
+  if (newRound) sentence.value = state.myDraft ?? "";
   // Après un rechargement de la page, on retrouve la phrase déjà envoyée
   if (state.submitted && state.mySentence) sentence.value = state.mySentence;
 
   sentence.disabled = state.submitted;
   sendBtn.disabled = state.submitted;
   renderCounter();
+  renderWordCheck();
   renderSent();
   editBtn.hidden = !state.submitted;
   turnTitle.textContent = state.submitted ? "Phrase envoyée !" : "C'est ton tour !";
@@ -246,7 +362,13 @@ function sendSentence(auto = false) {
   const text = sentence.value.trim();
   if (!state || state.status !== "playing" || state.submitted || !text) return;
 
-  socket.emit("sentence", { gameId, round: state.round, sentence: text }, (res) => {
+  // Mot imposé : on prévient tout de suite (à la fin du chrono, la phrase part quand même)
+  if (!auto && state.word && !containsWord(text, state.word)) {
+    message.textContent = `Ta phrase doit contenir le mot « ${state.word} ».`;
+    return;
+  }
+
+  socket.emit("sentence", { gameId, round: state.round, sentence: text, auto }, (res) => {
     message.textContent = res.ok ? "" : res.error;
   });
 }
@@ -271,11 +393,14 @@ function editSentence() {
 // Colonne de gauche : les joueurs, celui dont on lit l'histoire est mis en avant
 function renderAlbumPlayers(currentOwner, storyIndex, finished) {
   const coins = new Map((state.results?.earnings ?? []).map((e) => [e.name, e.coins]));
+  // Numéro de l'histoire de chaque joueur (en Duo, les deux équipiers partagent la même)
+  const seatIndex = new Map(state.seats.flatMap((seat, index) => seat.members.map((name) => [name, index])));
+  const currentMembers = state.seats.find((seat) => seat.name === currentOwner)?.members ?? [];
 
-  albumPlayers.replaceChildren(...state.players.map((name, index) => {
+  albumPlayers.replaceChildren(...state.players.map((name) => {
     const li = el("li", "album-player");
-    if (name === currentOwner && !finished) li.classList.add("is-current");
-    if (!finished && index < storyIndex) li.classList.add("is-done");
+    if (currentMembers.includes(name) && !finished) li.classList.add("is-current");
+    if (!finished && seatIndex.get(name) < storyIndex) li.classList.add("is-done");
 
     li.append(createAvatar(name), el("span", "album-player-name", name));
 
@@ -297,9 +422,9 @@ function createVoteButton(line, value) {
   if (line.myVote === value) btn.classList.add("is-active");
   btn.append(el("span", "vote-icon", isLike ? "👍" : "👎"), el("span", "vote-count", String(isLike ? line.likes : line.dislikes)));
 
-  const canVote = line.author !== me && Boolean(line.sentence) && !state.reveal.finished;
+  const canVote = !isMine(line) && Boolean(line.sentence) && !state.reveal.finished;
   btn.disabled = !canVote;
-  if (line.author === me) btn.title = "Tu ne peux pas voter pour ta propre phrase";
+  if (isMine(line)) btn.title = "Tu ne peux pas voter pour ta propre phrase";
 
   btn.addEventListener("click", () => {
     socket.emit("vote", { gameId, lineId: line.id, value }, (res) => {
@@ -312,7 +437,7 @@ function createVoteButton(line, value) {
 // Une phrase de l'histoire : avatar + nom + bulle + likes (mes phrases à droite)
 function createLine(line, isNew) {
   const item = el("div", "album-line");
-  if (line.author === me) item.classList.add("is-me");
+  if (isMine(line)) item.classList.add("is-me");
   if (isNew) item.classList.add("is-new");
 
   const body = el("div", "album-line-body");
@@ -326,20 +451,48 @@ function createLine(line, isNew) {
   }
   body.append(author, bubble);
 
+  // Ce que le mode avait imposé : le mot (placé ou oublié) ou le meme reçu
+  if (line.word) {
+    const tag = el("div", `line-twist ${line.wordUsed ? "is-ok" : "is-missed"}`, `Mot : ${line.word} · ${line.wordUsed ? "placé ✓" : "oublié ✗"}`);
+    body.append(tag);
+  }
+
   if (line.sentence) {
     const votes = el("div", "votes");
     votes.append(createVoteButton(line, 1), createVoteButton(line, -1));
     body.append(votes);
   }
 
-  item.append(createAvatar(line.author), body);
+  // En Duo, l'avatar est celui de l'équipier qui a envoyé la phrase
+  item.append(createAvatar(line.by ?? line.author), body);
   return item;
 }
 
-// Illustration générée pour une histoire (ou son chargement), null si aucune image
+// Bouton de l'hôte pour illustrer une histoire avec l'IA (rien n'est généré sans ce clic)
+function createImageButton(storyIndex, retry) {
+  const box = el("div", "story-image-request");
+  const btn = el("button", "btn", retry ? "🎨 Réessayer l'illustration" : "🎨 Illustrer cette histoire");
+  btn.type = "button";
+  btn.addEventListener("click", () => {
+    btn.disabled = true;
+    socket.emit("generate_image", { gameId, story: storyIndex }, (res) => {
+      if (!res.ok) {
+        btn.disabled = false;
+        message.textContent = res.error;
+      }
+    });
+  });
+  box.append(btn);
+  if (retry) box.append(el("small", "", "La création de l'illustration a échoué."));
+  return box;
+}
+
+// Illustration d'une histoire (ou son chargement, ou le bouton de l'hôte), null si rien à afficher
 function createStoryImage(storyIndex, owner) {
   const status = state.images?.[storyIndex];
-  if (!status || status === "error") return null;
+  if (!status || status === "error") {
+    return me === state.host && state.imagesEnabled ? createImageButton(storyIndex, status === "error") : null;
+  }
 
   const figure = el("figure", "story-image");
   if (status === "pending") {
@@ -362,7 +515,7 @@ function createStoryImage(storyIndex, owner) {
 function renderStory() {
   const { story: storyIndex, line: lineIndex } = state.reveal;
   const isHost = me === state.host;
-  const total = state.players.length;
+  const total = state.storiesCount;
 
   const story = state.stories[Math.min(storyIndex, state.stories.length - 1)];
   const key = `${storyIndex}:${lineIndex}`;
@@ -373,7 +526,12 @@ function renderStory() {
   albumTitle.textContent = `Histoire de ${story.owner}`;
   albumProgress.textContent = `Histoire ${storyIndex + 1} / ${total}`;
 
-  const children = story.lines.map((line, index) => createLine(line, isNew && index === story.lines.length - 1));
+  // Mode Meme : chaque phrase est précédée du meme que son auteur avait reçu
+  const children = story.lines.flatMap((line, index) => {
+    const isLast = isNew && index === story.lines.length - 1;
+    const item = createLine(line, isLast);
+    return line.meme ? [createMemeLine(line, isLast), item] : [item];
+  });
 
   // L'illustration apparaît une fois l'histoire entièrement dévoilée
   const storyComplete = story.lines.length >= state.roundsCount;
@@ -435,6 +593,9 @@ function renderPodium() {
     el("strong", "podium-gains-value", `+${mine.coins}`),
     el("span", "podium-gains-label", `pièces gagnées · ${plural(mine.likes, "like")} reçu${mine.likes > 1 ? "s" : ""}`)
   );
+  if (results.bonuses.word) {
+    gains.append(el("span", "podium-gains-label", ` · +${results.bonuses.word} par mot imposé placé`));
+  }
   sections.push(gains);
 
   // Phrase la plus likée
@@ -444,7 +605,7 @@ function renderPodium() {
   }
   for (const line of results.bestMessages) {
     const card = el("div", "podium-card");
-    card.append(createAvatar(line.author));
+    card.append(createAvatar(line.by ?? line.author));
     const body = el("div", "album-line-body");
     body.append(
       el("div", "history-author", `${line.author} · dans l'histoire de ${line.owner}`),
@@ -487,10 +648,12 @@ function renderPodium() {
   sections.push(ranking);
 
   // Galerie de toutes les illustrations
-  if (state.images?.some((s) => s !== "error")) {
+  if (state.images?.some((s) => s === "ready" || s === "pending")) {
     const gallery = createSection("Galerie des histoires");
     const grid = el("div", "podium-gallery");
     state.stories.forEach((story, index) => {
+      // Dans la galerie, seulement les illustrations demandées (pas les boutons)
+      if (state.images[index] !== "ready" && state.images[index] !== "pending") return;
       const image = createStoryImage(index, story.owner);
       if (image) grid.append(image);
     });
@@ -522,11 +685,24 @@ socket.on("state", (next) => {
   const newRound = !state || state.status !== next.status || state.round !== next.round;
   state = next;
   message.textContent = "";
+  // Nouvelle partie dans le même salon : les illustrations de la précédente ne servent plus
+  if (state.status !== "ended") imageCache.clear();
   showView(state.status);
 
   if (state.status === "waiting") renderLobby();
   else if (state.status === "playing") renderRound(newRound);
   else if (state.status === "ended") renderResults();
+});
+
+// Mode Duo : l'équipier écrit, on voit sa phrase en direct
+socket.on("draft", ({ round, text }) => {
+  if (state?.status !== "playing" || state.submitted || round !== state.round || sentence.value === text) return;
+  // On garde la position du curseur autant que possible
+  const caret = Math.min(sentence.selectionStart, text.length);
+  sentence.value = text;
+  if (document.activeElement === sentence) sentence.setSelectionRange(caret, caret);
+  renderCounter();
+  renderWordCheck();
 });
 
 socket.on("tick", (s) => {
@@ -610,11 +786,38 @@ lengthSelect.addEventListener("change", () => {
   });
 });
 
+modeSelect.addEventListener("change", () => {
+  socket.emit("update_settings", { gameId, mode: modeSelect.value }, (res) => {
+    if (!res.ok) message.textContent = res.error;
+  });
+});
+
+hiddenSelect.addEventListener("change", () => {
+  socket.emit("update_settings", { gameId, hidden_percent: Number(hiddenSelect.value) }, (res) => {
+    if (!res.ok) message.textContent = res.error;
+  });
+});
+
 timeSelect.addEventListener("change", () => {
   socket.emit("update_settings", { gameId, time_per_round: Number(timeSelect.value) }, (res) => {
     if (!res.ok) message.textContent = res.error;
   });
 });
+
+privateToggle.addEventListener("change", () => {
+  socket.emit("update_settings", { gameId, private: privateToggle.checked }, (res) => {
+    if (!res.ok) message.textContent = res.error;
+  });
+});
+
+// QR code du lien de la partie, chargé seulement quand on l'affiche
+let qrShownOnce = false;
+function toggleQr(show = qrPanel.hidden) {
+  if (show && !qrImg.getAttribute("src")) qrImg.src = `/games/${encodeURIComponent(gameId)}/qr.svg`;
+  qrPanel.hidden = !show;
+  qrBtn.setAttribute("aria-expanded", String(show));
+}
+qrBtn.addEventListener("click", () => toggleQr());
 
 copyBtn.addEventListener("click", async () => {
   try {
@@ -635,9 +838,23 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight" && !e.target.closest("textarea, input, select")) revealNext();
 });
 
+// Mode Duo : le brouillon est envoyé aux équipiers (au plus toutes les 150 ms)
+let draftTimer = null;
+function shareDraft() {
+  if (!state?.teammates?.length || draftTimer) return;
+  draftTimer = setTimeout(() => {
+    draftTimer = null;
+    if (state?.status === "playing" && !state.submitted) {
+      socket.emit("draft", { gameId, round: state.round, text: sentence.value });
+    }
+  }, 150);
+}
+
 sentence.addEventListener("input", () => {
   if (state?.status !== "playing") return;
   renderCounter();
+  renderWordCheck();
+  shareDraft();
 });
 
 // Ctrl+Entrée (ou Cmd+Entrée) pour envoyer

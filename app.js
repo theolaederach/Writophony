@@ -1,5 +1,5 @@
 // Function: Fichier principal de l'application WritoPhony
-// Author: NPone29, theolaederach, aurelien-nicollas-cpnv
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
 // Date: 18/12/2026
 // Version: 1.3
 
@@ -12,6 +12,7 @@ const nunjucks = require("nunjucks");
 const http = require("http");
 const socket = require("./socket");
 const isLoggedIn = require("./Functions/isLoggedIn");
+const safeRedirect = require("./Functions/safeRedirect");
 const sessionManager = require("./Functions/authSession");
 const gameLoop = require("./loop");
 
@@ -20,6 +21,7 @@ const { getPlayerLook } = require("./Functions/playerLook");
 const config = require("./Functions/Game/config");
 const { buyCosmetics, equipCosmetic } = require("./db/cosmetics.js");
 const getCosmeticsState = require("./Functions/getCosmeticsState");
+const { recordProgress } = require("./Functions/Achievements/progress");
 
 const app = express();
 const server = http.createServer(app);
@@ -46,7 +48,8 @@ const getPageData = require("./Functions/pageData");
 app.get("/", isLoggedIn, async (req, res) => {
   const games = await getData();
   const parties = games
-    .filter((g) => g.status === "waiting")
+    // Les parties privées ne sont pas listées : on les rejoint avec leur code
+    .filter((g) => g.status === "waiting" && !g.private)
     .map((g) => {
       const users = Object.values(g.users);
       const host = users.find((u) => u.name === g.host);
@@ -55,7 +58,7 @@ app.get("/", isLoggedIn, async (req, res) => {
         hote: host?.name,
         // Avatar et bannière de l'hôte : la bannière de l'hôte est celle du salon
         look: host ? getPlayerLook(host.userId, host.name) : null,
-        mode: "Classique",
+        mode: (config.MODES[g.mode] ?? config.MODES[config.DEFAULT_MODE]).label,
         secondes: g.time_per_round,
         caracteres: g.max_length ?? config.DEFAULT_LENGTH,
         phrases: users.length * (g.laps ?? 1), // phrases par histoire : tours par joueur × joueurs
@@ -73,6 +76,8 @@ app.post("/buyCosmetics", isLoggedIn, async (req, res) => {
     return res.status(400).json({ error: "Missing cosmetic id" });
   try {
     buyCosmetics(req.user.id, cosmeticId);
+    // Succès de collection (nombre de cosmétiques possédés)
+    recordProgress(req.user.id);
     res.json({ ...getCosmeticsState(req.user.id), cosmeticId });
   } catch (e) {
     res.status(400).json({ error: e.message });
@@ -106,14 +111,16 @@ app.post("/profile/color", isLoggedIn, (req, res) => {
 // Connexion
 app.get("/login", (req, res) => {
   if (req.user) {
-    return res.redirect("/");
+    return res.redirect(safeRedirect(req.query.next));
   }
   res.render("login.html");
 });
 
 // L'inscription utilise le même formulaire que la connexion.
 app.get("/register", (req, res) => {
-  res.redirect(req.user ? "/" : "/login?mode=signup");
+  const next = safeRedirect(req.query.next, null);
+  if (req.user) return res.redirect(next ?? "/");
+  res.redirect(next ? `/login?mode=signup&next=${encodeURIComponent(next)}` : "/login?mode=signup");
 });
 
 app.post("/auth/signup", async (req, res) => {
@@ -136,7 +143,7 @@ app.post("/auth/signup", async (req, res) => {
     const id = await players.createPlayer(username, password);
     const player = { id, name: username };
     sessionManager.issue(req, res, player);
-    return res.status(201).json({ redirect: "/" });
+    return res.status(201).json({ redirect: safeRedirect(req.body.next) });
   } catch (error) {
     if (error.message === "name already taken") {
       return res.status(409).json({ error: "Ce pseudo est déjà utilisé." });
@@ -164,7 +171,7 @@ app.post("/auth/login", async (req, res) => {
         .json({ error: "Pseudo ou mot de passe incorrect." });
     }
     sessionManager.issue(req, res, player);
-    return res.json({ redirect: "/" });
+    return res.json({ redirect: safeRedirect(req.body.next) });
   } catch (error) {
     console.error("Login failed:", error.message);
     return res.status(500).json({ error: "La connexion a échoué." });
@@ -180,6 +187,8 @@ app.post("/logout", (req, res) => {
 app.use("/profiles", require("./Routes/profils"));
 app.use("/games", require("./Routes/games"));
 app.use("/api", require("./Routes/api"));
+app.use("/achievements", require("./Routes/achievements"));
+app.use("/leaderboard", require("./Routes/leaderboard"));
 
 io.use((socket, next) => {
   const user = sessionManager.getUser(socket.handshake.headers.cookie);

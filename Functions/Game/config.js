@@ -1,5 +1,5 @@
 // Function: Réglages communs du jeu (limites, récompenses), partagés entre le serveur et les pages
-// Author: NPone29, theolaederach, aurelien-nicollas-cpnv
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
 // Date: 18/12/2026
 // Version: 1.0
 
@@ -27,6 +27,40 @@ module.exports = {
     TIME_OPTIONS: [30, 45, 60, 90, 120],
     DEFAULT_TIME: 60,
 
+    // Modes de jeu, choisis par l'hôte dans le salon (voir modes.js)
+    MODES: {
+        classic: {
+            label: 'Classique',
+            description: "Continue l'histoire du joueur précédent, phrase après phrase.",
+            minPlayers: 3,
+        },
+        word: {
+            label: 'Mot imposé',
+            description: 'Chaque tour, tu reçois un mot au hasard : il doit apparaître dans ta phrase.',
+            minPlayers: 3,
+        },
+        hidden: {
+            label: 'Mots cachés',
+            description: 'Une partie des mots de la phrase précédente est cachée : à toi de deviner !',
+            minPlayers: 3,
+        },
+        meme: {
+            label: 'Meme',
+            description: "À chaque tour, tu reçois un meme différent (une image) : ta phrase doit coller avec lui !",
+            minPlayers: 3,
+        },
+        duo: {
+            label: 'Duo',
+            description: "Les joueurs sont tirés au sort par équipes de deux et écrivent chaque phrase à quatre mains.",
+            minPlayers: 4,
+        },
+    },
+    DEFAULT_MODE: 'classic',
+
+    // Mode « Mots cachés » : pourcentage des mots de la phrase précédente qui sont cachés
+    HIDDEN_OPTIONS: [10, 25, 40, 60],
+    DEFAULT_HIDDEN: 25,
+
     // Avertissement affiché quand il reste ce nombre de secondes
     LOW_TIME_WARNING: 10,
 
@@ -34,4 +68,5 @@ module.exports = {
     COINS_PER_LIKE: 1,          // pour chaque like reçu sur une de ses phrases
     BEST_MESSAGE_BONUS: 10,     // pour l'auteur de la phrase la plus likée
     BEST_STORY_BONUS: 5,        // pour chaque auteur de l'histoire la plus likée
+    WORD_BONUS: 2,              // mode « Mot imposé » : pour chaque phrase qui contient le mot
 };

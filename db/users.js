@@ -1,5 +1,5 @@
 // Function: Gestion des joueurs en base : comptes, mots de passe, pièces et couleur de l'avatar
-// Author: theolaederach, NPone29
+// Author: theolaederach, NPone29, Nathan-Morael, leonardyw
 // Date: 18/12/2026
 // Version: 1.1
 

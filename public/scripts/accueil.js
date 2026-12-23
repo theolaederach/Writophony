@@ -1,5 +1,5 @@
 // Function: Gère la page d'accueil (créer, rejoindre et actualiser les parties)
-// Author: NPone29, theolaederach, aurelien-nicollas-cpnv
+// Author: NPone29, theolaederach, aurelien-nicollas-cpnv, Nathan-Morael, leonardyw
 // Date: 16/12/2026
 // Version: 1.1
 
@@ -12,9 +12,34 @@ if (pending) {
   notice.hidden = false;
 }
 
-document.getElementById("create-game").addEventListener("click", () => {
-  socket.emit("createGame", { time_per_round: 60 }, (res) => {
+function showNotice(text) {
+  notice.textContent = text;
+  notice.hidden = false;
+}
+
+function createGame(isPrivate) {
+  socket.emit("createGame", { time_per_round: 60, private: isPrivate }, (res) => {
     if (res.ok) window.location.assign(`/games/${res.gameId}`);
+  });
+}
+
+document.getElementById("create-game").addEventListener("click", () => createGame(false));
+// Partie privée : invisible dans la liste, les amis la rejoignent avec le code ou le QR code
+document.getElementById("create-private").addEventListener("click", () => createGame(true));
+
+// Rejoindre avec le code donné par l'hôte (parties publiques ou privées)
+document.getElementById("join-code-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const input = document.getElementById("join-code");
+  const code = input.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!code) {
+    showNotice("Entre le code de la partie.");
+    input.focus();
+    return;
+  }
+  socket.emit("join_game", code, (res) => {
+    if (res.ok) window.location.assign(`/games/${res.gameId}`);
+    else showNotice(res.error === "Partie introuvable." ? `Aucune partie avec le code « ${code} ».` : res.error);
   });
 });
 
